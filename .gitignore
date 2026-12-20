@@ -1,0 +1,8 @@
+.env
+.venv/
+.n8n-app/
+.cache/
+.superpowers/
+data/
+__pycache__/
+.pytest_cache/
