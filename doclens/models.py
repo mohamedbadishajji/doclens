@@ -1,0 +1,63 @@
+"""Data types shared between modules."""
+
+from dataclasses import dataclass
+from typing import Literal
+
+
+@dataclass
+class Block:
+    """A run of text or one table, as read from a PDF page."""
+
+    kind: Literal["text", "table"]
+    text: str
+    page: int
+    heading: str
+
+
+@dataclass
+class Figure:
+    page: int
+    png: bytes
+    caption: str
+    width: int
+    height: int
+
+
+@dataclass
+class Extracted:
+    blocks: list[Block]
+    figures: list[Figure]
+
+
+@dataclass
+class Piece:
+    """The unit that is searched and cited."""
+
+    id: str
+    doc_id: str
+    filename: str
+    page: int
+    kind: Literal["text", "table", "figure"]
+    text: str
+    heading: str = ""
+    image_path: str | None = None
+
+
+@dataclass
+class Document:
+    doc_id: str
+    filename: str
+    status: Literal["pending", "indexed", "failed"]
+    attempts: int
+    error: str | None
+    added_at: str
+
+
+@dataclass
+class QueuedFigure:
+    id: str
+    doc_id: str
+    filename: str
+    page: int
+    caption: str
+    image_path: str
