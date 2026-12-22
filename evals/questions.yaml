@@ -1,0 +1,48 @@
+# 20 questions about the invented PDFs in evals/pdfs, with known answers.
+# page: the page in the PDF viewer, not the number printed on the page.
+# must_contain: every phrase must be in the answer (upper or lower case).
+# Some questions are in another language than the PDF on purpose.
+
+- {id: text-1, kind: text, filename: rooftop-garden-report.pdf, page: 1, must_contain: ["41"],
+   question: "How much rain fell on the roof between June and August?"}
+- {id: text-2, kind: text, filename: rooftop-garden-report.pdf, page: 4, must_contain: ["lavender"],
+   question: "Which plant did the pollinators visit most?"}
+- {id: text-3, kind: text, filename: espresso-machine-manual.pdf, page: 2, must_contain: ["200"],
+   question: "After how many cups should the coffee machine be descaled?"}
+- {id: text-4, kind: text, filename: harbour-museum-report.pdf, page: 1, must_contain: ["1968"],
+   question: "En quelle année le musée du port a-t-il ouvert ?"}
+- {id: text-5, kind: text, filename: etude-velo-valmont.pdf, page: 3, must_contain: ["Tilleuls"],
+   question: "On which avenue should the two dangerous junctions in Valmont be rebuilt?"}
+- {id: text-6, kind: text, filename: etude-velo-valmont.pdf, page: 1, must_contain: ["gares"],
+   question: "Où l'enquête de Valmont a-t-elle été menée, en plus du téléphone ?"}
+
+- {id: table-1, kind: table, filename: rooftop-garden-report.pdf, page: 2, must_contain: ["Bed C"],
+   question: "Which garden bed gave the most tomatoes?"}
+- {id: table-2, kind: table, filename: rooftop-garden-report.pdf, page: 2, must_contain: ["17"],
+   question: "¿Cuántos kilos de lechuga dio el bancal E (Bed E)?"}
+- {id: table-3, kind: table, filename: espresso-machine-manual.pdf, page: 2, must_contain: ["tray"],
+   question: "What does code E4 on the display mean?"}
+- {id: table-4, kind: table, filename: harbour-museum-report.pdf, page: 4, must_contain: ["32"],
+   question: "Combien coûte la carte annuelle du musée du port ?"}
+- {id: table-5, kind: table, filename: etude-velo-valmont.pdf, page: 2, must_contain: ["11"],
+   question: "Quelle part des réponses revient aux autres raisons dans l'étude sur le vélo ?"}
+
+- {id: figure-1, kind: figure, filename: rooftop-garden-report.pdf, page: 3, must_contain: ["415"],
+   question: "How many litres did the drip line use in August?"}
+- {id: figure-2, kind: figure, filename: harbour-museum-report.pdf, page: 1, must_contain: ["940"],
+   question: "How many people visited the Harbour Museum in July?"}
+- {id: figure-3, kind: figure, filename: harbour-museum-report.pdf, page: 2, must_contain: ["38"],
+   question: "Quelle part des visiteurs du musée vient en tram ?"}
+- {id: figure-4, kind: figure, filename: harbour-museum-report.pdf, page: 2, must_contain: ["Room 4"],
+   question: "Which room of the museum shows the ship models?"}
+- {id: figure-5, kind: figure, filename: harbour-museum-report.pdf, page: 3, must_contain: ["58"],
+   question: "How many minutes did an average museum visit last in 2024?"}
+- {id: figure-6, kind: figure, filename: harbour-museum-report.pdf, page: 3, must_contain: ["insurance"],
+   question: "Which step comes right after the condition check when the museum lends an object?"}
+
+- {id: unanswerable-1, kind: unanswerable, filename: null, page: null, must_contain: [],
+   question: "How much does the Aurora 3 espresso machine cost?"}
+- {id: unanswerable-2, kind: unanswerable, filename: null, page: null, must_contain: [],
+   question: "Comment s'appelle le maire de Valmont ?"}
+- {id: unanswerable-3, kind: unanswerable, filename: null, page: null, must_contain: [],
+   question: "How many eggs did the hens on the rooftop garden lay?"}
