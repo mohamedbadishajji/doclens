@@ -157,3 +157,20 @@ Approved and done later on 2026-12-22:
   one after a start) and 32 seconds (both Gemini models failed for the answer, so Groq gave it).
 
 All suggested improvements are done.
+
+## After the improvements: book, README, video, GitHub
+
+Asked for by the user and done on 2026-12-22:
+- **Specification book**: brought up to version 2.0, with the new features, scores and known limits.
+- **README.md**: rewritten to explain everything: features, how it works, installation, n8n, settings,
+  endpoints, tests, limits and error messages. Its four pictures are in `docs/images/`.
+- **Demo video**: `docs/demo/doclens-demo.mp4` (2 min 43 s) with subtitles in `doclens-demo.srt`.
+  - It shows the real page. The three PDFs that are asked about were invented for it, so nothing private
+    is shown. The other PDF names on the shelf and the dates of the past questions are made up too.
+  - The answers are real answers from Gemini Flash-Lite. The waiting time was cut, and the video says so.
+  - Voice (ElevenLabs, "Hope") and music (Lyria) were made through the user's Creative Claw account:
+    61 of its 100 credits.
+  - The recorder, drawings and edit are in `.cache/video`, which is not in Git.
+- The page printed on the 3D paper showed the old model order. It now says Flash-Lite first.
+- **GitHub**: private repository `doclens`. `evals/questions.yaml` and these notes quote the user's own
+  PDFs, so look at them, and at the Git history, before making it public.

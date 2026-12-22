@@ -1,0 +1,179 @@
+1
+00:00:00,700 --> 00:00:02,810
+You know the answer is in there.
+
+2
+00:00:03,019 --> 00:00:06,330
+Somewhere... in one of those PDFs.
+
+3
+00:00:06,800 --> 00:00:08,430
+This is DocLens.
+
+4
+00:00:08,880 --> 00:00:12,979
+Ask your documents a question, in your own words, and get a short answer,
+
+5
+00:00:12,999 --> 00:00:15,270
+with the exact page it came from.
+
+6
+00:00:15,399 --> 00:00:17,710
+Start by dropping in your PDFs.
+
+7
+00:00:19,560 --> 00:00:23,669
+DocLens reads the text, the tables, and even the charts.
+
+8
+00:00:24,000 --> 00:00:28,310
+Now, just ask. Which garden bed gave the most tomatoes?
+
+9
+00:00:32,000 --> 00:00:35,260
+There it is. And every fact carries a number.
+
+10
+00:00:35,280 --> 00:00:37,379
+Follow it, and you land on the source:
+
+11
+00:00:37,400 --> 00:00:40,710
+the file, the page, and the table itself.
+
+12
+00:00:40,810 --> 00:00:41,880
+Want to be sure?
+
+13
+00:00:41,929 --> 00:00:45,360
+One click opens the PDF, right at that page.
+
+14
+00:00:45,539 --> 00:00:47,440
+You can keep the conversation going.
+
+15
+00:00:47,460 --> 00:00:48,770
+Just ask:
+
+16
+00:00:48,889 --> 00:00:50,440
+and the least?
+
+17
+00:00:52,260 --> 00:00:56,289
+DocLens works out what you mean, and shows you how it understood.
+
+18
+00:00:56,590 --> 00:00:59,140
+Some answers are only in a picture.
+
+19
+00:01:01,070 --> 00:01:06,020
+This number appears nowhere but in a bar chart, and DocLens still finds it.
+
+20
+00:01:06,060 --> 00:01:08,000
+Language is no barrier, either.
+
+21
+00:01:08,020 --> 00:01:09,820
+This study is in French.
+
+22
+00:01:09,840 --> 00:01:11,109
+Ask in English,
+
+23
+00:01:13,350 --> 00:01:16,940
+and you get English back, with the French page to prove it.
+
+24
+00:01:18,829 --> 00:01:22,699
+When your library grows, choose which PDFs to search.
+
+25
+00:01:24,260 --> 00:01:28,690
+Every question is kept, so last week's answer is one click away.
+
+26
+00:01:29,979 --> 00:01:32,679
+Your library is a shelf you can scroll through.
+
+27
+00:01:32,699 --> 00:01:35,849
+See what's ready, and remove what you no longer need.
+
+28
+00:01:35,939 --> 00:01:38,369
+The file simply goes to the Recycle Bin.
+
+29
+00:01:39,649 --> 00:01:41,199
+Prefer the lights on?
+
+30
+00:01:41,460 --> 00:01:42,609
+There you go.
+
+31
+00:01:44,259 --> 00:01:45,889
+So, how does it work?
+
+32
+00:01:45,939 --> 00:01:47,760
+Your PC does the reading.
+
+33
+00:01:47,780 --> 00:01:53,080
+Each PDF is split into passages, tables and figures, then indexed twice:
+
+34
+00:01:53,100 --> 00:01:55,930
+once by meaning, and once by exact words.
+
+35
+00:01:55,950 --> 00:02:00,490
+When you ask, the best matches are ranked, and a free AI model writes the answer
+
+36
+00:02:00,509 --> 00:02:03,259
+using only those, with citations.
+
+37
+00:02:03,310 --> 00:02:07,459
+If the answer isn't there, DocLens says so, instead of guessing.
+
+38
+00:02:07,890 --> 00:02:09,950
+Your files stay on your PC.
+
+39
+00:02:09,970 --> 00:02:14,880
+Only your question, the matching passages, and the figures are sent to the AI.
+
+40
+00:02:15,110 --> 00:02:18,770
+Leave n8n running, and it checks your folder every five minutes,
+
+41
+00:02:18,790 --> 00:02:23,059
+emails you if something goes wrong, and sends a summary every Monday.
+
+42
+00:02:23,189 --> 00:02:27,489
+On twenty questions with known answers, DocLens got eighteen right.
+
+43
+00:02:27,509 --> 00:02:29,849
+Without the figures, only thirteen.
+
+44
+00:02:29,869 --> 00:02:34,820
+It's not perfect, and that's exactly why every answer shows its source.
+
+45
+00:02:35,240 --> 00:02:39,549
+DocLens. Ask your PDFs, and see where the answer comes from.

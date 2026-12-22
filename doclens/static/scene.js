@@ -94,7 +94,7 @@ function createScene(canvas) {
         g.fillStyle = C.navy; g.fillRect(L + 40, base, W - 40, 3); y = base + 90;
       };
       const table = () => {
-        const rows = [["Model", "Asked", "Reads"], ["Gemini Flash", "First", "Text, charts"], ["Flash-Lite", "Second", "Text, charts"], ["Groq", "Last", "Text"]];
+        const rows = [["Model", "Asked", "Reads"], ["Flash-Lite", "First", "Text, charts"], ["Gemini Flash", "Second", "Text, charts"], ["Groq", "Last", "Text"]];
         rows.forEach((r, i) => { const top = y - 20 + i * 62; if (!i) { g.fillStyle = C.navy; g.fillRect(L, top, W, 62); } r.forEach((t, k) => { g.fillStyle = i ? C.navy : C.pearl; g.font = `${i && k ? 400 : 600} 26px ${FONT}`; g.fillText(t, L + 20 + k * 270, top + 40); }); g.fillStyle = "#cdd2de"; g.fillRect(L, top + 62, W, 2); });
         y += 300;
       };
