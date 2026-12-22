@@ -59,9 +59,9 @@
   cannot close or open a `<source>` tag.
 
 ## Task 7: done
-- `doclens/api.py`, the page in `doclens/static/` and `tests/test_api.py`. Start it with
-  `.venv\Scripts\python -m doclens.api`, then open http://127.0.0.1:8000. The full suite is
-  102 tests, 2 of them `live`.
+- `doclens/api.py`, the page in `doclens/static/` and `tests/test_api.py`. Start it by
+  double-clicking `Start DocLens.bat`, which opens http://127.0.0.1:8000. The full suite is
+  104 tests, 2 of them `live`.
 - Tried in a browser with the real models and a separate library (`DATA_DIR` set to a test folder):
   adding, a locked PDF, a file that is not a PDF, a cited answer from a table, starting twice.
 - Not tried: a screen reader, or the page with the keyboard only.

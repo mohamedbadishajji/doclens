@@ -303,3 +303,17 @@ def test_missing_keys_are_explained(folder, monkeypatch):
     with pytest.raises(SystemExit) as stopped:
         api.main()
     assert stopped.value.code == api.NO_KEYS
+
+
+@pytest.mark.parametrize("arguments, opened", [([], []), (["--open"], ["http://127.0.0.1:8000"])])
+def test_page_opens_by_itself_when_asked(folder, monkeypatch, services, arguments, opened):
+    pages = []
+    monkeypatch.setattr(api, "PORT", 0)  # so a running DocLens does not get in the way
+    monkeypatch.setattr(api, "build_services", lambda settings: services)
+    monkeypatch.setattr(api.webbrowser, "open", pages.append)
+    monkeypatch.setattr(api, "URL", "http://127.0.0.1:8000")
+    monkeypatch.setattr(api.uvicorn, "run", lambda *a, **k: time.sleep(0.2))
+    monkeypatch.setattr(api, "OPEN_AFTER_SECONDS", 0)
+    monkeypatch.setattr("sys.argv", ["doclens", *arguments])
+    api.main()
+    assert pages == opened
