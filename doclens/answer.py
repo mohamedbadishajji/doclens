@@ -57,8 +57,10 @@ class Answerer:
         self.chain = chain
         self.data_dir = data_dir  # `Piece.image_path` is relative to it
 
-    def answer(self, question: str, include_figures: bool = True) -> Answer:
-        pieces = self.index.search(question, include_figures=include_figures)
+    def answer(
+        self, question: str, include_figures: bool = True, doc_ids: list[str] | None = None
+    ) -> Answer:
+        pieces = self.index.search(question, include_figures=include_figures, doc_ids=doc_ids)
         if not pieces:
             return Answer(NOT_FOUND, False, [], None, None)
 

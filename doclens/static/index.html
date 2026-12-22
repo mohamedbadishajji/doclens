@@ -41,13 +41,17 @@
         </div>
         <div class="under-ask"><p id="ask-status" role="status"></p><p id="count" hidden></p></div>
       </form>
-      <button type="button" class="plain add">Add PDFs</button>
+      <div class="hero-tools">
+        <button type="button" class="plain add">Add PDFs</button>
+        <button type="button" class="plain" id="choose" aria-haspopup="dialog" hidden></button>
+      </div>
     </div>
   </section>
 
   <section class="result" id="result" hidden aria-labelledby="result-title">
     <h2 id="result-title" tabindex="-1"></h2>
     <p class="asked" id="asked"></p>
+    <p class="scope" id="scope" hidden></p>
     <div id="answer"></div>
     <div class="sources" id="sources" hidden>
       <h2 class="scramble" id="sources-title">Sources</h2>
@@ -99,6 +103,18 @@
     <button type="button" class="plain" id="confirm-no" autofocus></button>
     <button type="button" class="solid" id="confirm-yes"></button>
   </div>
+</dialog>
+<dialog class="paper" id="choice" aria-labelledby="choice-title">
+  <form method="dialog" id="choice-form">
+    <h2 id="choice-title">Search in</h2>
+    <label class="tick tick-all"><input type="checkbox" id="choice-all"><span>All PDFs</span></label>
+    <div class="ticks" id="choice-list" role="group" aria-label="PDFs"></div>
+    <p class="paper-problem" id="choice-problem" role="alert"></p>
+    <div class="paper-buttons">
+      <button type="button" class="plain" id="choice-no">Cancel</button>
+      <button type="submit" class="solid">Search in these</button>
+    </div>
+  </form>
 </dialog>
 <div class="drop" id="drop" aria-hidden="true"><strong>Drop your PDFs</strong><span>DocLens reads them straight away.</span></div>
 

@@ -12,9 +12,11 @@ class FakeIndex:
     def __init__(self, pieces):
         self.pieces = pieces
         self.include_figures = None
+        self.doc_ids = None
 
-    def search(self, question, include_figures=True):
+    def search(self, question, include_figures=True, doc_ids=None):
         self.include_figures = include_figures
+        self.doc_ids = doc_ids
         return self.pieces
 
 
@@ -129,3 +131,9 @@ def test_document_text_cannot_close_its_source_tag(make):
     assert prompt.count("</source>") == 1
     assert "<source number='9'>" not in prompt
     assert "JSON" in prompt  # Groq's JSON mode requires the word
+
+
+def test_only_the_chosen_documents_are_searched(make):
+    answerer = make(text_pieces(1), FakeModel(answer="It grows [1]."))
+    answerer.answer("How?", doc_ids=["d"])
+    assert answerer.index.doc_ids == ["d"]

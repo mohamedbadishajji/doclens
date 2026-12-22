@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS questions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,  -- so a number is never used twice
     asked_at TEXT NOT NULL,
     question TEXT NOT NULL,
-    answer TEXT NOT NULL  -- JSON
+    answer TEXT NOT NULL,  -- JSON
+    documents TEXT NOT NULL  -- JSON
 );
 CREATE TABLE IF NOT EXISTS usage (
     day TEXT NOT NULL,
@@ -162,19 +163,24 @@ class Store:
 
     # Past questions
 
-    def save_question(self, question: str, answer: dict) -> Asked:
+    def save_question(
+        self, question: str, answer: dict, documents: list[dict] | None = None
+    ) -> Asked:
         asked_at = self._timestamp()
         with self._connect() as db:
             id = db.execute(
-                "INSERT INTO questions (asked_at, question, answer) VALUES (?, ?, ?)",
-                (asked_at, question, json.dumps(answer, ensure_ascii=False)),
+                """INSERT INTO questions (asked_at, question, answer, documents)
+                   VALUES (?, ?, ?, ?)""",
+                (asked_at, question, json.dumps(answer), json.dumps(documents)),
             ).lastrowid
-        return Asked(id, asked_at, question, answer)
+        return Asked(id, asked_at, question, answer, documents)
 
     def question(self, id: int) -> Asked | None:
         with self._connect() as db:
             row = db.execute("SELECT * FROM questions WHERE id = ?", (id,)).fetchone()
-        return Asked(**{**row, "answer": json.loads(row["answer"])}) if row else None
+        if row is None:
+            return None
+        return Asked(**{**row, **{key: json.loads(row[key]) for key in ("answer", "documents")}})
 
     def questions(self) -> list[dict]:
         """All questions without their answers, the newest first."""

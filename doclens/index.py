@@ -103,16 +103,22 @@ class Index:
             self._client.delete(COLLECTION, models.Filter(must=[its_pieces]))
 
     def search(
-        self, question: str, include_figures: bool = True, retrieve: int = 30, keep: int = 5
+        self,
+        question: str,
+        include_figures: bool = True,
+        retrieve: int = 30,
+        keep: int = 5,
+        doc_ids: list[str] | None = None,
     ) -> list[Piece]:
+        """The best pieces for a question, from all documents or only from `doc_ids`."""
         dense = self._embedder.dense_query(question)
         sparse = self._embedder.sparse_query(question)
-        no_figures = models.Filter(
-            must_not=[
-                models.FieldCondition(key="kind", match=models.MatchValue(value="figure"))
-            ]
+        figure = models.FieldCondition(key="kind", match=models.MatchValue(value="figure"))
+        chosen = models.FieldCondition(key="doc_id", match=models.MatchAny(any=doc_ids or []))
+        where = models.Filter(
+            must=None if doc_ids is None else [chosen],
+            must_not=None if include_figures else [figure],
         )
-        where = None if include_figures else no_figures
         with self._lock:
             found = self._client.query_points(
                 COLLECTION,

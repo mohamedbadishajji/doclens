@@ -66,9 +66,14 @@ function revealResult() {
   $("result-title").focus({ preventScroll: true });
   scramble($("result-title").lastChild, $("result").dataset.title, 900);
 }
-/** Show a question that got a reply, new or from the past. */
-function showAnswer({ question, answer: a }) {
+function showAsked(question, documents) {
   $("asked").textContent = question;
+  $("scope").hidden = !documents;
+  $("scope").textContent = documents ? `Searched only in ${documents.map((d) => d.filename).join(", ")}` : "";
+}
+/** Show a question that got a reply, new or from the past. */
+function showAnswer({ question, documents, answer: a }) {
+  showAsked(question, documents);
   if (!a.found) { showResult("No answer found", [el("p", { className: "message", textContent: a.text }), ...by(a)]); return; }
   const text = el("div", { className: `answer-text${motion ? " reveal" : ""}` });
   const known = new Set(a.sources.map((s) => s.number));
@@ -91,7 +96,7 @@ function showAnswer({ question, answer: a }) {
   showResult("Answer", [text, ...(a.warning ? [el("p", { className: "warning", textContent: a.warning })] : []), ...by(a)], a.sources);
 }
 const by = (a) => a.model ? [el("p", { className: "by", textContent: `Answered by ${modelName(a.model)}` })] : [];
-function showProblem(question, message) { $("asked").textContent = question; showResult("No answer", [el("p", { className: "message", textContent: message })]); }
+function showProblem(question, message) { showAsked(question); showResult("No answer", [el("p", { className: "message", textContent: message })]); }
 
 function selectSource(number) {
   for (const card of document.querySelectorAll(".source")) card.classList.toggle("selected", card.id === `source-${number}`);
@@ -185,6 +190,32 @@ function setView(list) {
   $("remove-front").hidden = list || !can;
 }
 
+/* Choosing which PDFs to search */
+let choice = null; // their ids, or null for all PDFs, also those added later
+const searchable = () => shown.documents.filter((doc) => doc.status === "indexed");
+function renderChoice() {
+  const docs = searchable();
+  if (choice) choice = choice.filter((id) => docs.some((doc) => doc.doc_id === id));
+  if (!choice?.length) choice = null;
+  $("choose").hidden = docs.length < 2;
+  $("choose").textContent = `Search in: ${!choice ? "all PDFs" : choice.length > 1 ? `${choice.length} of ${docs.length} PDFs` : docs.find((doc) => doc.doc_id === choice[0]).filename}`;
+}
+const ticks = () => [...$("choice-list").querySelectorAll("input")];
+$("choose").addEventListener("click", () => {
+  $("choice-list").replaceChildren(...searchable().map((doc) => el("label", { className: "tick" }, el("input", { type: "checkbox", value: doc.doc_id, checked: !choice || choice.includes(doc.doc_id) }), el("span", { textContent: softBreaks(doc.filename) }))));
+  $("choice-all").checked = !choice; $("choice-problem").textContent = "";
+  $("choice").showModal();
+});
+$("choice-all").addEventListener("change", () => ticks().forEach((tick) => { tick.checked = $("choice-all").checked; }));
+$("choice-list").addEventListener("change", () => { $("choice-all").checked = ticks().every((tick) => tick.checked); });
+$("choice-no").addEventListener("click", () => $("choice").close());
+$("choice-form").addEventListener("submit", (e) => {
+  const chosen = ticks().filter((tick) => tick.checked).map((tick) => tick.value);
+  if (!chosen.length) { e.preventDefault(); $("choice-problem").textContent = "Choose at least one PDF."; return; }
+  choice = $("choice-all").checked ? null : chosen;
+  renderChoice();
+});
+
 /* Library, scan and today's use */
 function stateLines(doc) {
   const lines = [statusOf(doc)];
@@ -201,7 +232,7 @@ function renderDocuments(data) {
   }));
   $("library").style.setProperty("--steps", Math.max(data.documents.length - 1, 0));
   $("empty").hidden = data.documents.length > 0;
-  setView(listView);
+  setView(listView); renderChoice();
   const share = (row) => row.limit ? clamp(row.used / row.limit) : 0;
   $("usage").replaceChildren(...data.usage.map((row) => {
     const meter = el("div", { className: "meter" }); meter.style.setProperty("--share", share(row));
@@ -392,7 +423,7 @@ async function call(path, options) {
 
 async function askQuestion(question) {
   setAsking(true); $("result").hidden = true; dirty = true;
-  const { ok, data, problem } = await call("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+  const { ok, data, problem } = await call("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, doc_ids: choice }) });
   setAsking(false);
   if (ok) showAnswer(data); else showProblem(question, problem);
   dirty = true; revealResult();

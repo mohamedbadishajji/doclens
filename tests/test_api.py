@@ -53,10 +53,12 @@ class FakeIngestor:
 class FakeAnswerer:
     def __init__(self):
         self.questions = []
+        self.doc_ids = None
         self.error = None
 
-    def answer(self, question):
+    def answer(self, question, doc_ids=None):
         self.questions.append(question)
+        self.doc_ids = doc_ids
         if self.error:
             raise self.error
         return Answer("It grows [1].", True, [Source(1, PIECE)], "flash", None)
@@ -336,6 +338,27 @@ def test_pdf_opens_in_the_browser(client, document):
     assert (response.status_code, response.content) == (200, PDF)
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_question_about_chosen_pdfs(client, services, document):
+    chosen = {"doc_id": document.doc_id, "filename": document.filename}
+    body = {"question": "How?", "doc_ids": [document.doc_id]}
+    asked = client.post("/ask", json=body).json()
+    assert services.answerer.doc_ids == [document.doc_id]
+    assert asked["documents"] == [chosen]
+    assert client.get(f"/questions/{asked['id']}").json()["documents"] == [chosen]
+    # Without a choice, all PDFs are searched, also those added later.
+    assert client.post("/ask", json={"question": "How?"}).json()["documents"] is None
+    assert services.answerer.doc_ids is None
+
+
+def test_question_about_a_removed_or_no_pdf_is_refused(client, services, document):
+    for doc_ids in ([document.doc_id, "removed"], []):
+        response = client.post("/ask", json={"question": "How?", "doc_ids": doc_ids})
+        assert response.status_code == 422
+    assert services.answerer.questions == []
+    removed = client.post("/ask", json={"question": "How?", "doc_ids": ["removed"]})
+    assert removed.json()["detail"] == api.CHOICE_GONE
 
 
 def test_missing_pdf_is_explained_in_words(client, services, document):

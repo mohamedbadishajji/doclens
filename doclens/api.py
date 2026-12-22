@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from doclens import MODELS_DIR
@@ -60,6 +60,7 @@ ASK_FAILED = (
 PDF_GONE = (
     "This PDF is not in the folder data\\inbox any more. It was moved, changed or removed from DocLens."
 )
+CHOICE_GONE = "A PDF you chose is not in your library any more. Choose the PDFs again."
 QUESTION_GONE = "This question was deleted."
 CHECK_RUNNING = (
     "DocLens is reading PDFs or charts at the moment. Wait until the folder check is finished, "
@@ -85,6 +86,7 @@ class Question(BaseModel):
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
+    doc_ids: Annotated[list[str], Field(min_length=1)] | None = None  # None: all PDFs
 
 
 class ScanRunner:
@@ -190,9 +192,15 @@ def create_app(services: Services) -> FastAPI:
 
     @app.post("/ask")
     def ask(body: Question) -> Asked:
+        chosen = None
+        if body.doc_ids is not None:
+            names = {d.doc_id: d.filename for d in services.store.documents()}
+            if not names.keys() >= set(body.doc_ids):
+                raise HTTPException(422, CHOICE_GONE)
+            chosen = [{"doc_id": id, "filename": names[id]} for id in body.doc_ids]
         try:
-            answer = services.answerer.answer(body.question)
-            return services.store.save_question(body.question, asdict(answer))
+            answer = services.answerer.answer(body.question, doc_ids=body.doc_ids)
+            return services.store.save_question(body.question, asdict(answer), chosen)
         except NoModelAvailable as e:
             log.warning("No model answered: %s", e)
             if e.limits_only:
