@@ -1,0 +1,137 @@
+import re
+from threading import Thread
+from zlib import crc32
+
+import pytest
+from qdrant_client import QdrantClient
+from qdrant_client.models import SparseVector
+
+import doclens
+from doclens.chunker import piece_id
+from doclens.index import FastEmbedder, FastReranker, Index, IndexBusy, open_client
+from doclens.models import Piece
+
+
+class FakeEmbedder:
+    """Counts words: the same words give the same vectors."""
+
+    def dense_query(self, text):
+        vector = [0.0] * 384
+        for word in re.findall(r"\w+", text.lower()):
+            vector[crc32(word.encode()) % 384] += 1.0
+        return vector
+
+    def sparse_query(self, text):
+        words = sorted({crc32(w.encode()) for w in re.findall(r"\w+", text.lower())})
+        return SparseVector(indices=words, values=[1.0] * len(words))
+
+    def dense(self, texts):
+        return [self.dense_query(t) for t in texts]
+
+    def sparse(self, texts):
+        return [self.sparse_query(t) for t in texts]
+
+
+class FakeReranker:
+    """Scores a text by the last number in it."""
+
+    def scores(self, query, texts):
+        return [float((re.findall(r"\d+", t) or [0])[-1]) for t in texts]
+
+
+def make_piece(n, kind="text", text=None):
+    image = "figures/x.png" if kind == "figure" else None
+    return Piece(
+        piece_id("d", kind, n), "d", "d.pdf", n + 1, kind, text or f"plant {n}", "Growth", image
+    )
+
+
+@pytest.fixture
+def index():
+    return Index(QdrantClient(":memory:"), FakeEmbedder(), FakeReranker())
+
+
+def test_search_returns_piece_with_all_fields(index):
+    piece = make_piece(0, "figure")
+    index.add([piece])
+    assert index.search("plant") == [piece]
+
+
+def test_adding_twice_does_not_duplicate(index):
+    index.add([make_piece(0)])
+    index.add([make_piece(0)])
+    assert len(index.search("plant")) == 1
+
+
+def test_reranker_decides_order_and_keeps_five(index):
+    index.add([make_piece(n) for n in (3, 7, 0, 5, 1, 6, 2, 4)])
+    assert [p.text for p in index.search("plant")] == [f"plant {n}" for n in (7, 6, 5, 4, 3)]
+
+
+def test_figures_can_be_excluded(index):
+    index.add([make_piece(0), make_piece(1, "figure")])
+    assert [p.kind for p in index.search("plant", include_figures=False)] == ["text"]
+    assert len(index.search("plant")) == 2
+
+
+def test_empty_index_returns_nothing(index):
+    assert index.search("plant") == []
+
+
+def test_adding_nothing_is_allowed(index):
+    index.add([])
+    assert index.search("plant") == []
+
+
+def test_heading_is_searchable(index):
+    index.add([make_piece(n, text=f"words {n}") for n in range(40)])
+    target = make_piece(99, text="nothing shared 999")
+    target.heading = "Photosynthesis"
+    index.add([target])
+    assert index.search("photosynthesis")[0] == target
+
+
+def test_saved_data_is_kept_and_usable_from_another_thread(tmp_path):
+    """Scans run in a background thread, not the one that opened the data."""
+    client = open_client(tmp_path)
+    index = Index(client, FakeEmbedder(), FakeReranker())
+    errors = []
+
+    def add():
+        try:
+            index.add([make_piece(0)])
+        except Exception as e:
+            errors.append(e)
+
+    thread = Thread(target=add)
+    thread.start()
+    thread.join()
+    assert errors == []
+    client.close()
+
+    client = open_client(tmp_path)
+    assert Index(client, FakeEmbedder(), FakeReranker()).search("plant") == [make_piece(0)]
+    client.close()
+
+
+def test_data_open_elsewhere_raises_index_busy(tmp_path):
+    client = open_client(tmp_path)
+    with pytest.raises(IndexBusy):
+        open_client(tmp_path)
+    client.close()
+
+
+@pytest.mark.live
+def test_real_models_find_the_meaning():
+    index = Index(
+        QdrantClient(":memory:"),
+        FastEmbedder(doclens.MODELS_DIR / "fastembed"),
+        FastReranker(doclens.MODELS_DIR / "fastembed"),
+    )
+    texts = [
+        "Seedlings under red light reached 31 cm.",
+        "The committee approved the annual travel budget.",
+        "Qdrant stores vectors on disk.",
+    ]
+    index.add([make_piece(n, text=t) for n, t in enumerate(texts)])
+    assert index.search("How tall did the young plants get?")[0].text == texts[0]
