@@ -300,6 +300,7 @@ n8n/
   start.ps1            starts n8n with its data in the project folder
 evals/
   questions.yaml       the 20 test questions
+  pdfs/                the four invented PDFs they are about
   run.py               asks them and counts the right answers
 tests/                 automatic tests
 docs/                  design, build plan, progress and images
@@ -353,7 +354,14 @@ The scoring asks 20 questions with known answers, once with figures and once wit
 right when it contains the expected words. A question without an answer in the PDFs counts as right when
 DocLens says so. Only Flash-Lite is used, so that the scores do not depend on which model is free.
 
-To repeat the test, close DocLens, then run:
+The questions are about four PDFs that were invented for this test. They are in [evals/pdfs](evals/pdfs).
+Some questions are in another language than their PDF on purpose.
+
+To repeat the test:
+
+1. Add the four PDFs to DocLens, and wait until they are ready and their figures are described.
+2. Close DocLens.
+3. Run:
 
 ```powershell
 .venv\Scripts\python -m evals.run
@@ -361,12 +369,35 @@ To repeat the test, close DocLens, then run:
 
 It takes about 10 minutes and at least 40 of the day's free Flash-Lite requests.
 
-The two PDFs behind the questions are not in this repository. To score your own PDFs, add them to DocLens
-and replace the questions in [evals/questions.yaml](evals/questions.yaml), in the same format.
+To score your own PDFs, add them to DocLens and replace the questions in [evals/questions.yaml](evals/questions.yaml), in the same format.
 
 ## Test scores
 
-20 questions about two French PDFs, asked on 2026-12-22 with Gemini Flash-Lite only:
+Both tests were run on 2026-12-22 with Gemini Flash-Lite only.
+
+### Invented PDFs, which you can repeat
+
+The 20 questions in [evals/questions.yaml](evals/questions.yaml), about the four PDFs in
+[evals/pdfs](evals/pdfs):
+
+| Questions | With figures | Without figures |
+|---|---|---|
+| text | 6/6 | 6/6 |
+| table | 5/5 | 5/5 |
+| figure | 6/6 | 1/6 |
+| unanswerable | 3/3 | 3/3 |
+| **All** | 20/20 | 15/20 |
+
+The one figure question answered without figures is `figure-4`: the PDF reader took the plan of the rooms
+for a table, so its text was found anyway.
+
+These PDFs are short and clean, and the questions were written by the same author. So this test is easier
+than real documents.
+
+### Private PDFs
+
+20 other questions about two real French reports. They are private, so they are not in this repository.
+The demo video quotes these scores:
 
 | Questions | With figures | Without figures |
 |---|---|---|
@@ -376,12 +407,12 @@ and replace the questions in [evals/questions.yaml](evals/questions.yaml), in th
 | unanswerable | 3/3 | 3/3 |
 | **All** | 18/20 | 13/20 |
 
-- `figure-6` was missed because the description of a screenshot left out its names. The instructions
+- One figure question was missed because the description of a screenshot left out its names. The instructions
   for describing figures were improved after this run, and the question was then answered correctly
   when asked again. The full test has not been repeated.
-- `table-4` was missed because the right table was ranked 17th and only the best 5 passages are used.
+- One table question was missed because the right table was ranked 17th and only the best 5 passages are used.
 
-This is a small test on two documents. It does not show how DocLens does on other PDFs.
+These are small tests. They do not show how DocLens does on other PDFs.
 
 ## Known limits
 
