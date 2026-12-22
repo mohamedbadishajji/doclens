@@ -6,10 +6,11 @@ import mimetypes
 import re
 import socket
 import sys
+import webbrowser
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Lock, Thread, Timer
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -32,6 +33,8 @@ from doclens.store import Store, utc_now
 log = logging.getLogger("uvicorn.error")  # shown in the window where DocLens runs
 
 HOST, PORT = "127.0.0.1", 8000
+URL = f"http://{HOST}:{PORT}"
+OPEN_AFTER_SECONDS = 1.5  # the server needs a moment before the page can load
 STATIC = Path(__file__).parent / "static"
 MAX_PDF_BYTES = 200 * 1024 * 1024
 MAX_NAME = 200
@@ -310,7 +313,9 @@ def main() -> None:
     with socket.socket() as probe:
         if probe.connect_ex((HOST, PORT)) == 0:
             sys.exit(PORT_TAKEN)
-    print(f"DocLens is ready. Open http://{HOST}:{PORT} in your browser. Press Ctrl+C to stop.")
+    print(f"DocLens is ready. Open {URL} in your browser. Press Ctrl+C to stop.", flush=True)
+    if "--open" in sys.argv:
+        Timer(OPEN_AFTER_SECONDS, webbrowser.open, [URL]).start()
     uvicorn.run(create_app(services), host=HOST, port=PORT, access_log=False)
 
 
