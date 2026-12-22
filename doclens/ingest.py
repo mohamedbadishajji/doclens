@@ -1,18 +1,24 @@
-"""Index the new PDFs in the inbox folder, then describe their figures."""
+"""Index the new PDFs in the inbox folder, describe their figures, and remove PDFs."""
 
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from time import sleep
 
+from send2trash import send2trash
+
 from doclens.chunker import make_pieces, piece_id
 from doclens.index import Index
-from doclens.models import Extracted, QueuedFigure
+from doclens.models import Document, Extracted, QueuedFigure
 from doclens.reader import ReadError, read_pdf
 from doclens.store import Store, utc_now
 
 MIN_FIGURE_PIXELS = 100  # smaller images are logos and icons
+
+
+class FileInUse(Exception):
+    """Another program has the file open. The message is the file's name."""
 
 
 @dataclass
@@ -33,6 +39,7 @@ class Ingestor:
         read: Callable[[Path], Extracted] = read_pdf,
         settle_seconds: float = 2,
         describe: Callable[[], int] = lambda: 0,
+        recycle: Callable[[Path], None] = send2trash,
     ):
         self.data_dir = data_dir
         self.store = store
@@ -40,6 +47,7 @@ class Ingestor:
         self.read = read
         self.settle_seconds = settle_seconds
         self.describe = describe  # describes some waiting figures and returns how many
+        self.recycle = recycle  # moves a file to the Recycle Bin
 
     def scan(self) -> ScanResult:
         indexed: list[str] = []
@@ -86,9 +94,11 @@ class Ingestor:
     def _ingest(self, doc_id: str, path: Path) -> None:
         extracted = self.read(path)
         self.index.add(make_pieces(doc_id, path.name, extracted.blocks))
+        seen: set[bytes] = set()  # a logo can be on every page, and each figure costs a request
         for n, figure in enumerate(extracted.figures):
-            if min(figure.width, figure.height) < MIN_FIGURE_PIXELS:
+            if min(figure.width, figure.height) < MIN_FIGURE_PIXELS or figure.png in seen:
                 continue
+            seen.add(figure.png)
             id = piece_id(doc_id, "figure", n)
             image_path = f"figures/{id}.png"  # relative to data_dir
             target = self.data_dir / image_path
@@ -97,6 +107,32 @@ class Ingestor:
             self.store.queue_figure(
                 QueuedFigure(id, doc_id, path.name, figure.page, figure.caption, image_path)
             )
+
+
+    def remove(self, doc_id: str) -> None:
+        """Move the PDF to the Recycle Bin and forget it. Not to be used during a scan.
+
+        The file goes first: if that fails, nothing has changed yet.
+        """
+        for path in _copies(self.data_dir / "inbox", doc_id):
+            try:
+                self.recycle(path)
+            except OSError as e:
+                raise FileInUse(path.name) from e
+        self.index.remove(doc_id)
+        for image_path in self.store.remove(doc_id):
+            (self.data_dir / image_path).unlink(missing_ok=True)
+
+
+def find_pdf(data_dir: Path, document: Document) -> Path | None:
+    """The document's file, even if it was renamed, or None if it is gone."""
+    return next(_copies(data_dir / "inbox", document.doc_id, document.filename), None)
+
+
+def _copies(inbox: Path, doc_id: str, likely: str = "") -> Iterator[Path]:
+    """The files with this content. The one named `likely` is checked first."""
+    paths = sorted(inbox.glob("*.pdf"), key=lambda path: path.name != likely)
+    return (path for path in paths if _hash(path) == doc_id)
 
 
 def _sizes(inbox: Path) -> dict[Path, int]:

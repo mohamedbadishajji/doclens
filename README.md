@@ -32,7 +32,10 @@ Copy-Item .env.example .env
    downloads about 900 MB of search models. The first PDF downloads the PDF reader too.
 2. Click **Add PDFs**, or drop the files on the page. They are copied to `data/inbox`.
 3. Ask a question. Each answer shows the pages it comes from. Check numbers that come from a figure
-   against the picture, because small print can be misread.
+   against the picture, because small print can be misread. **Open page** shows that page of the PDF
+   in a new tab.
+4. To take a PDF out, click **Remove** in the library. DocLens forgets it, and the file goes to the
+   Recycle Bin. This has to wait while a folder check is running.
 
 Questions and PDFs can be in different languages. To stop DocLens, close its window.
 

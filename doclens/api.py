@@ -17,7 +17,7 @@ from uuid import UUID, uuid4
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -27,8 +27,9 @@ from doclens.answer import Answer, Answerer
 from doclens.config import Settings
 from doclens.figures import BATCH, describe_pending
 from doclens.index import FastEmbedder, FastReranker, Index, IndexBusy, open_client
-from doclens.ingest import Ingestor, ScanResult
+from doclens.ingest import FileInUse, Ingestor, ScanResult, find_pdf
 from doclens.llm import ModelChain, NoModelAvailable, gemini_model, groq_model
+from doclens.models import Document
 from doclens.store import Store, utc_now
 
 log = logging.getLogger("uvicorn.error")  # shown in the window where DocLens runs
@@ -55,6 +56,13 @@ NO_MODEL = (
 ASK_FAILED = (
     "DocLens could not answer because of an unexpected problem. "
     "The window where DocLens runs shows the details."
+)
+PDF_GONE = (
+    "This PDF is not in the folder data\\inbox any more. It was moved, changed or removed from DocLens."
+)
+CHECK_RUNNING = (
+    "DocLens is reading PDFs or charts at the moment. Wait until the folder check is finished, "
+    "then remove the PDF."
 )
 
 # Windows can have these file types registered wrongly, and browsers then refuse the files.
@@ -97,6 +105,14 @@ class ScanRunner:
             self.running = True
         Thread(target=self._run, daemon=True).start()
         return True
+
+    def when_idle(self, action: Callable[[], None]) -> bool:
+        """Do `action` and keep checks from starting meanwhile. False if one is running."""
+        with self._lock:
+            if self.running:
+                return False
+            action()
+            return True
 
     def _run(self) -> None:
         results = []
@@ -198,6 +214,40 @@ def create_app(services: Services) -> FastAPI:
             "scan": {"running": running, "last_scan": last},
         }
 
+    def find_document(doc_id: str) -> Document | None:
+        return next((d for d in services.store.documents() if d.doc_id == doc_id), None)
+
+    # The name is only there for the browser, which can show it as the tab's title.
+    @app.get("/documents/{doc_id}/{filename}")
+    def pdf(doc_id: str, filename: str) -> Response:
+        document = find_document(doc_id)
+        path = find_pdf(services.data_dir, document) if document else None
+        if path is None:
+            return PlainTextResponse(PDF_GONE, 404)
+        return FileResponse(
+            path,
+            media_type="application/pdf",
+            filename=path.name,
+            content_disposition_type="inline",
+        )
+
+    @app.delete("/documents/{doc_id}")
+    def remove_pdf(doc_id: str) -> dict:
+        """Move the PDF to the Recycle Bin and forget it. Another website cannot send a DELETE."""
+        document = find_document(doc_id)
+        if document is None:
+            raise HTTPException(404, "This PDF is not in your library any more.")
+        try:
+            with saving:  # the same PDF may be on its way in
+                removed = scans.when_idle(lambda: services.ingestor.remove(doc_id))
+        except FileInUse as e:
+            raise HTTPException(
+                409, f"{e} is open in another program. Close it there, then remove it again."
+            ) from None
+        if not removed:
+            raise HTTPException(409, CHECK_RUNNING)
+        return {"filename": document.filename}
+
     @app.get("/figures/{id}.png")
     def figure(id: UUID) -> FileResponse:
         path = services.data_dir / "figures" / f"{id}.png"
@@ -293,8 +343,9 @@ def build_services(settings: Settings) -> Services:
     )
     models = []
     if gemini:
-        models.append(gemini_model(settings.flash_model, settings.flash_daily, gemini))
+        # Flash-Lite first: Flash is often too busy, and waiting for it can take 25 seconds.
         models.append(gemini_model(settings.lite_model, settings.lite_daily, gemini))
+        models.append(gemini_model(settings.flash_model, settings.flash_daily, gemini))
     if groq:
         models.append(groq_model(settings.groq_model, settings.groq_daily, groq))
     ingestor = Ingestor(data_dir, store, index)

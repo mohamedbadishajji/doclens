@@ -97,6 +97,11 @@ class Index:
         with self._lock:
             self._client.upsert(COLLECTION, points)
 
+    def remove(self, doc_id: str) -> None:
+        its_pieces = models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))
+        with self._lock:
+            self._client.delete(COLLECTION, models.Filter(must=[its_pieces]))
+
     def search(
         self, question: str, include_figures: bool = True, retrieve: int = 30, keep: int = 5
     ) -> list[Piece]:

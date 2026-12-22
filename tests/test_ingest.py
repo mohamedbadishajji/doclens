@@ -1,7 +1,7 @@
 import pytest
 
 from doclens import ingest
-from doclens.ingest import Ingestor
+from doclens.ingest import FileInUse, Ingestor, find_pdf
 from doclens.models import Block, Extracted, Figure
 from doclens.reader import ReadError
 from doclens.store import Store
@@ -13,6 +13,9 @@ class FakeIndex:
 
     def add(self, pieces):
         self.pieces.extend(pieces)
+
+    def remove(self, doc_id):
+        self.pieces = [p for p in self.pieces if p.doc_id != doc_id]
 
 
 class FakeReader:
@@ -35,6 +38,12 @@ class FakeReader:
                 Figure(1, b"line", "", 400, 99),
                 Figure(1, b"chart", "", 100, 100),
             ]
+        if "repeated" in content:
+            figures = [
+                Figure(1, b"brand", "", 400, 300),
+                Figure(2, b"brand", "", 400, 300),
+                Figure(3, b"chart", "", 400, 300),
+            ]
         return Extracted([Block("text", content, 1, "Intro")], figures)
 
 
@@ -52,7 +61,14 @@ def store(tmp_path):
 
 @pytest.fixture
 def ingestor(tmp_path, store):
-    return Ingestor(tmp_path, store, FakeIndex(), read=FakeReader(), settle_seconds=0)
+    return Ingestor(
+        tmp_path,
+        store,
+        FakeIndex(),
+        read=FakeReader(),
+        settle_seconds=0,
+        recycle=lambda path: path.rename(tmp_path / path.name),  # not the real Recycle Bin
+    )
 
 
 def statuses(store):
@@ -161,3 +177,64 @@ def test_missing_inbox_is_created(tmp_path, store):
     ingestor = Ingestor(tmp_path, store, FakeIndex(), read=FakeReader(), settle_seconds=0)
     assert ingestor.scan().indexed == []
     assert (tmp_path / "inbox").is_dir()
+
+
+def test_repeated_image_is_queued_once_per_pdf(ingestor, inbox, store):
+    """A logo on every page would use one request each time."""
+    (inbox / "a.pdf").write_text("repeated")
+    (inbox / "b.pdf").write_text("repeated too")
+    ingestor.scan()
+    queued = [(f.filename, f.page) for f in store.pending_figures(10)]
+    assert queued == [("a.pdf", 1), ("a.pdf", 3), ("b.pdf", 1), ("b.pdf", 3)]
+
+
+# Finding and removing a PDF
+
+
+def test_pdf_is_found_by_its_content(ingestor, inbox, store, tmp_path):
+    (inbox / "a.pdf").write_text("other")
+    (inbox / "b.pdf").write_text("hello")
+    ingestor.scan()
+    hello = next(d for d in store.documents() if d.filename == "b.pdf")
+    assert find_pdf(tmp_path, hello) == inbox / "b.pdf"
+    (inbox / "b.pdf").rename(inbox / "renamed.pdf")
+    assert find_pdf(tmp_path, hello) == inbox / "renamed.pdf"
+    (inbox / "renamed.pdf").write_text("changed")
+    assert find_pdf(tmp_path, hello) is None
+
+
+def test_removed_pdf_leaves_nothing_behind(ingestor, inbox, store, tmp_path):
+    (inbox / "a.pdf").write_text("with a figure")
+    (inbox / "copy.pdf").write_text("with a figure")  # else the next check reads it again
+    (inbox / "b.pdf").write_text("another figure")
+    ingestor.scan()
+    [a, b] = store.documents()
+    ingestor.remove(a.doc_id)
+
+    assert [p.name for p in inbox.iterdir()] == ["b.pdf"]
+    assert (tmp_path / "a.pdf").exists() and (tmp_path / "copy.pdf").exists()
+    assert {p.doc_id for p in ingestor.index.pieces} == {b.doc_id}
+    assert store.documents() == [b]
+    [figure] = store.pending_figures(10)
+    assert [p.name for p in (tmp_path / "figures").iterdir()] == [f"{figure.id}.png"]
+    assert ingestor.scan().indexed == []
+
+
+def test_pdf_missing_from_the_folder_can_be_removed(ingestor, inbox, store):
+    (inbox / "a.pdf").write_text("hello")
+    ingestor.scan()
+    (inbox / "a.pdf").unlink()
+    ingestor.remove(store.documents()[0].doc_id)
+    assert store.documents() == []
+
+
+def test_nothing_is_removed_while_the_file_is_in_use(ingestor, inbox, store):
+    def refuse(path):
+        raise PermissionError("in use")
+
+    (inbox / "a.pdf").write_text("hello")
+    ingestor.scan()
+    ingestor.recycle = refuse
+    with pytest.raises(FileInUse, match="a.pdf"):
+        ingestor.remove(store.documents()[0].doc_id)
+    assert len(store.documents()) == len(ingestor.index.pieces) == 1
