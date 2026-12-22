@@ -24,7 +24,10 @@ def read_pdf(path: Path) -> Extracted:
         raise ReadError(f"The PDF could not be read: {e}") from e
     if result.status != ConversionStatus.SUCCESS:
         raise ReadError("Some pages of the PDF could not be read.")
-    return _extract(result.document)
+    try:
+        return _extract(result.document)
+    except Exception as e:
+        raise ReadError(f"The PDF's contents could not be read: {e}") from e
 
 
 def _check_opens(path: Path) -> None:

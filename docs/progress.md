@@ -19,6 +19,26 @@
 - Speed on this PC: about 25 seconds for the first PDF after starting, then about 5 seconds for
   the two-page test PDF.
 
-## Task 3: next
+## Task 3: done
+- 10 tests pass, including the live one with the real models.
+- Model downloads use the plain method (`HF_HUB_DISABLE_XET=1` in `doclens/__init__.py`), which
+  resumes after a dropped connection.
+- Addition to the plan: a test checks that the on-disk search data can be written from the
+  background scan thread.
+- Speed on this PC: about 8.5 seconds per question with 30 full-length passages, nearly all of it
+  re-ranking. Lowering `retrieve` would make it faster but could miss passages; decide with the
+  Task 9 test questions.
 
-## Tasks 4 to 10: not started
+## Task 4: done
+- `doclens/ingest.py` and `tests/test_ingest.py`. The full suite is 41 tests, 2 of them `live`.
+- Additions to the plan:
+  - A problem that is not the PDF's fault, such as no internet for a model download, goes in
+    `ScanResult.error`. The file stays pending and is tried again on the next scan.
+  - The same bad file under two names uses one attempt per scan, not two.
+  - A file that Windows is still copying is locked, so it is left for the next scan.
+  - `read_pdf` raises `ReadError` when Docling succeeds but its result cannot be used.
+- `QueuedFigure.image_path` is relative to `data_dir`, for example `figures/{id}.png`.
+
+## Task 5: next
+
+## Tasks 6 to 10: not started
