@@ -49,4 +49,12 @@
     show "Today's free requests are used up" only when it is True.
 - Groq's JSON mode needs the word JSON in the prompt (Task 6).
 
-## Tasks 6 to 10: not started
+## Task 6: done
+- `doclens/answer.py`. The full suite is 70 tests. Not yet tried with a real model: that needs keys.
+- Change from the plan: `Answerer` also takes `data_dir`, because `image_path` is relative to it.
+- Additions to the plan: grouped citations such as `[1, 3]` become `[1][3]`, and document text
+  cannot close or open a `<source>` tag.
+
+## Task 7: next. Show the user the page mockup with sample data first.
+
+## Tasks 8 to 10: not started
