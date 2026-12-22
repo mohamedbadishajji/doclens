@@ -138,9 +138,29 @@ def test_many_figures_are_described_in_several_rounds(client, services):
 def test_answer_is_returned_with_its_sources(client, services):
     body = client.post("/ask", json={"question": "  How?  "}).json()
     assert services.answerer.questions == ["How?"]
-    assert (body["text"], body["found"], body["model"]) == ("It grows [1].", True, "flash")
-    assert body["sources"][0]["number"] == 1
-    assert body["sources"][0]["piece"]["page"] == 4
+    assert body["question"] == "How?"
+    answer = body["answer"]
+    assert (answer["text"], answer["found"], answer["model"]) == ("It grows [1].", True, "flash")
+    assert answer["sources"][0]["number"] == 1
+    assert answer["sources"][0]["piece"]["page"] == 4
+
+
+def test_past_question_can_be_opened_and_deleted(client):
+    asked = client.post("/ask", json={"question": "How?"}).json()
+    [past] = client.get("/questions").json()["questions"]
+    assert (past["id"], past["question"], past["found"]) == (asked["id"], "How?", True)
+    assert client.get(f"/questions/{asked['id']}").json() == asked
+
+    assert client.delete(f"/questions/{asked['id']}").status_code == 200
+    assert client.get("/questions").json() == {"questions": []}
+    assert client.get(f"/questions/{asked['id']}").status_code == 404
+    assert client.delete(f"/questions/{asked['id']}").status_code == 404
+
+
+def test_question_without_a_reply_is_not_kept(client, services):
+    services.answerer.error = NoModelAvailable(["busy"], limits_only=False)
+    client.post("/ask", json={"question": "How?"})
+    assert client.get("/questions").json() == {"questions": []}
 
 
 def test_blank_and_long_questions_rejected(client, services):

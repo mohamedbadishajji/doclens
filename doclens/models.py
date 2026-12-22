@@ -54,6 +54,16 @@ class Document:
 
 
 @dataclass
+class Asked:
+    """A question that got a reply, as it was shown."""
+
+    id: int
+    asked_at: str
+    question: str
+    answer: dict  # an `Answer`, as plain data
+
+
+@dataclass
 class QueuedFigure:
     id: str
     doc_id: str

@@ -66,7 +66,9 @@ function revealResult() {
   $("result-title").focus({ preventScroll: true });
   scramble($("result-title").lastChild, $("result").dataset.title, 900);
 }
-function showAnswer(a) {
+/** Show a question that got a reply, new or from the past. */
+function showAnswer({ question, answer: a }) {
+  $("asked").textContent = question;
   if (!a.found) { showResult("No answer found", [el("p", { className: "message", textContent: a.text }), ...by(a)]); return; }
   const text = el("div", { className: `answer-text${motion ? " reveal" : ""}` });
   const known = new Set(a.sources.map((s) => s.number));
@@ -89,7 +91,7 @@ function showAnswer(a) {
   showResult("Answer", [text, ...(a.warning ? [el("p", { className: "warning", textContent: a.warning })] : []), ...by(a)], a.sources);
 }
 const by = (a) => a.model ? [el("p", { className: "by", textContent: `Answered by ${modelName(a.model)}` })] : [];
-function showProblem(message) { showResult("No answer", [el("p", { className: "message", textContent: message })]); }
+function showProblem(question, message) { $("asked").textContent = question; showResult("No answer", [el("p", { className: "message", textContent: message })]); }
 
 function selectSource(number) {
   for (const card of document.querySelectorAll(".source")) card.classList.toggle("selected", card.id === `source-${number}`);
@@ -104,8 +106,11 @@ function sourceCard({ number, piece }) {
     el("div", { className: "sheet" }, el("h3", { textContent: softBreaks(piece.filename) }), el("p", { className: "where", textContent: where }), pageLink(piece), ...pieceContent(piece)));
   return el("li", { className: "depth" }, card);
 }
+/** An old answer can quote a PDF that was removed since, with its pictures. */
+const inLibrary = (id) => !shown || shown.documents.some((doc) => doc.doc_id === id);
 /** The browser's own PDF viewer goes to the page after #page=. */
 function pageLink({ doc_id, filename, page }) {
+  if (!inLibrary(doc_id)) return el("p", { className: "gone", textContent: "This PDF is no longer in your library." });
   return el("a", { className: "plain page-link", href: `/documents/${doc_id}/${encodeURIComponent(filename)}#page=${page}`, target: "_blank", rel: "noopener", textContent: `Open page ${page}`, ariaLabel: `Open page ${page} of ${filename} in a new tab` });
 }
 function pieceContent(piece) {
@@ -114,7 +119,7 @@ function pieceContent(piece) {
   return [el("p", { className: "passage", textContent: piece.text })];
 }
 function figureImage(piece) {
-  return piece.image_path ? [el("img", { src: `/figures/${piece.id}.png`, alt: `Figure on page ${piece.page} of ${piece.filename}` })] : [];
+  return piece.image_path && inLibrary(piece.doc_id) ? [el("img", { src: `/figures/${piece.id}.png`, alt: `Figure on page ${piece.page} of ${piece.filename}` })] : [];
 }
 /** Markdown table to HTML table. Lines outside the table are kept as text. */
 function markdownTable(piece) {
@@ -261,7 +266,7 @@ $("scan").addEventListener("click", () => {
 $("view-button").addEventListener("click", () => { setView(!listView); $("library").scrollIntoView(); });
 
 /* Menu */
-const LINKS = [["ask", "Ask"], ["result", "Answer"], ["library", "Library"], ["today", "Used today"]];
+const LINKS = [["ask", "Ask", 0], ["result", "Answer", 1], ["past", "Past questions", 1], ["library", "Library", 2], ["today", "Used today", 3]]; // the last number is the 3D object
 $("menu-links").append(...LINKS.map(([id, name], i) => {
   const link = el("a", { href: `#${id}`, ariaLabel: name }, el("span", { textContent: name, ariaHidden: "true" }));
   link.addEventListener("pointerenter", () => { scramble(link.firstChild, name, 420); turnMenu(i); });
@@ -272,12 +277,13 @@ $("menu-links").append(...LINKS.map(([id, name], i) => {
 }));
 /** Each link brings its own object to the front, with a fact from your library. */
 function turnMenu(i) {
-  scene?.turnMenu(i);
+  scene?.turnMenu(LINKS[i][2]);
   if (!shown) return;
   const count = (status) => shown.documents.filter((d) => d.status === status).length, ready = count("indexed"), first = shown.usage[0];
   $("menu-fact").textContent = [
     `${ready} ${ready === 1 ? "PDF" : "PDFs"} ready to search`,
     `${$("source-list").children.length} ${$("source-list").children.length === 1 ? "source" : "sources"} in your last answer`,
+    `${past.length} ${past.length === 1 ? "question" : "questions"} kept on this PC`,
     `${shown.documents.length} ${shown.documents.length === 1 ? "PDF" : "PDFs"} in your library, ${count("failed")} could not be read`,
     first ? `${Math.max(first.limit - first.used, 0)} ${modelName(first.model)} requests left today` : "",
   ][i];
@@ -290,7 +296,7 @@ function setMenu(open) {
   menuOpen = open;
   const box = $("menu-button").getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
   $("menu").style.setProperty("--mx", `${x}px`); $("menu").style.setProperty("--my", `${y}px`);
-  $("link-result").hidden = $("result").hidden;
+  $("link-result").hidden = $("result").hidden; $("link-past").hidden = $("past").hidden;
   if (open) { turnMenu(0); }
   $("menu").classList.toggle("open", open);
   $("menu-button").setAttribute("aria-expanded", String(open));
@@ -388,9 +394,45 @@ async function askQuestion(question) {
   setAsking(true); $("result").hidden = true; dirty = true;
   const { ok, data, problem } = await call("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
   setAsking(false);
-  if (ok) showAnswer(data); else showProblem(problem);
+  if (ok) showAnswer(data); else showProblem(question, problem);
   dirty = true; revealResult();
-  refresh();
+  refresh(); refreshPast();
+}
+
+/* Past questions */
+const PAST_FIRST = 8; // so that a long list does not push the library away
+let past = [], pastAll = false;
+async function refreshPast() {
+  const { ok, data } = await call("/questions");
+  if (ok) { past = data.questions; renderPast(); }
+}
+function renderPast() {
+  $("past").hidden = past.length === 0;
+  $("past-list").replaceChildren(...(pastAll ? past : past.slice(0, PAST_FIRST)).map((row) => {
+    const open = el("button", { type: "button", className: "open-past", textContent: row.question });
+    open.addEventListener("click", () => openPast(row));
+    const remove = el("button", { type: "button", className: "plain", textContent: "Delete", ariaLabel: `Delete the question ${row.question}` });
+    remove.addEventListener("click", () => confirmFirst({ title: "Delete this question?", name: row.question, text: "The question and its answer are deleted for good.", no: "Keep it", yes: "Delete", during: "Deleting", act: () => deletePast(row) }));
+    const when = new Date(row.asked_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    return el("li", {}, open, el("div", {}, el("p", { textContent: when }), ...(row.found ? [] : [el("p", { textContent: "No answer found." })])), remove);
+  }));
+  $("past-more").hidden = past.length <= PAST_FIRST;
+  $("past-more").textContent = pastAll ? "Show fewer" : `Show all ${past.length}`;
+  dirty = true;
+}
+$("past-more").addEventListener("click", () => { pastAll = !pastAll; renderPast(); if (!pastAll) goTo("past"); });
+async function openPast(row) {
+  $("past-status").textContent = "";
+  const { ok, data, problem } = await call(`/questions/${row.id}`);
+  if (!ok) { $("past-status").textContent = problem; refreshPast(); return; }
+  showAnswer(data);
+  dirty = true; revealResult();
+}
+async function deletePast(row) {
+  const { ok, problem } = await call(`/questions/${row.id}`, { method: "DELETE" });
+  await refreshPast();
+  if (!ok) return problem;
+  focusAfterClosing(past.length ? "past-title" : "library-title");
 }
 
 /* The library is read again every 2 seconds during a folder check, and now and then otherwise,
@@ -442,27 +484,38 @@ async function addFiles(files) {
   adding = false;
   refresh();
 }
-/* Removing a PDF, after a question */
-let leaving = null, removing = false; // the PDF in the question, and whether the server is at work
-function askToRemove(doc) {
-  leaving = doc;
-  $("remove-name").textContent = softBreaks(doc.filename); $("remove-problem").textContent = "";
-  $("remove-dialog").showModal();
+/* Asking before something is removed. `act` returns a problem to show, or nothing when it worked. */
+let confirmed = null, working = false;
+function confirmFirst({ title, name, text, no, yes, during, act }) {
+  confirmed = { act, yes, during };
+  $("confirm-title").textContent = title; $("confirm-name").textContent = name; $("confirm-text").textContent = text;
+  $("confirm-no").textContent = no; $("confirm-yes").textContent = yes; $("confirm-problem").textContent = "";
+  $("confirm").showModal();
 }
-$("remove-front").addEventListener("click", () => { if (shown?.documents[captioned]) askToRemove(shown.documents[captioned]); });
-$("remove-no").addEventListener("click", () => $("remove-dialog").close());
-$("remove-yes").addEventListener("click", async () => {
-  if (removing) return;
-  const doc = leaving, busy = (on) => { removing = on; $("remove-yes").setAttribute("aria-disabled", String(on)); $("remove-yes").textContent = on ? "Removing" : "Remove PDF"; };
-  busy(true); $("remove-problem").textContent = "";
-  const { ok, problem } = await call(`/documents/${doc.doc_id}`, { method: "DELETE" });
+$("confirm-no").addEventListener("click", () => $("confirm").close());
+$("confirm-yes").addEventListener("click", async () => {
+  if (working) return;
+  const { act, yes, during } = confirmed, busy = (on) => { working = on; $("confirm-yes").setAttribute("aria-disabled", String(on)); $("confirm-yes").textContent = on ? during : yes; };
+  busy(true); $("confirm-problem").textContent = "";
+  const problem = await act();
   busy(false);
-  if (!ok) { $("remove-problem").textContent = problem; return; }
-  $("remove-dialog").close();
+  if (problem) $("confirm-problem").textContent = problem; else $("confirm").close();
+});
+$("confirm").addEventListener("cancel", (e) => { if (working) e.preventDefault(); }); // Escape
+
+function askToRemove(doc) {
+  confirmFirst({ title: "Remove this PDF?", name: softBreaks(doc.filename), text: "DocLens will no longer use it in answers. Past answers that quote it stay. The file goes to the Recycle Bin, so you can still get it back.", no: "Keep PDF", yes: "Remove PDF", during: "Removing", act: () => removePdf(doc) });
+}
+async function removePdf(doc) {
+  const { ok, problem } = await call(`/documents/${doc.doc_id}`, { method: "DELETE" });
+  if (!ok) return problem;
   $("add-status").textContent = `Removed ${doc.filename}.`;
   await refresh();
-  $("library-title").focus({ preventScroll: true }); // the button that was used is gone
-});
+  focusAfterClosing("library-title");
+}
+/** The button that was used is gone, so the keyboard goes on from the title. */
+const focusAfterClosing = (id) => $("confirm").addEventListener("close", () => $(id).focus({ preventScroll: true }), { once: true });
+$("remove-front").addEventListener("click", () => { if (shown?.documents[captioned]) askToRemove(shown.documents[captioned]); });
 
 document.querySelectorAll(".add").forEach((button) => button.addEventListener("click", () => $("files").click()));
 $("files").addEventListener("change", () => { const files = [...$("files").files]; $("files").value = ""; addFiles(files); });
@@ -477,7 +530,7 @@ async function start() {
   try { scene = createScene($("scene")); } catch (e) { console.warn(e); document.documentElement.classList.add("no-3d"); }
   setMotion(motion, false);
   setTheme(root.classList.contains("light"));
-  await refresh();
+  await Promise.all([refresh(), refreshPast()]);
   await scene?.warm();
   document.querySelectorAll("h1 .line").forEach((line, i) => scramble(line, line.textContent, 1000 + i * 300));
   before = performance.now();
