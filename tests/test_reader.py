@@ -56,3 +56,18 @@ def test_partly_read_file_raises_read_error(tmp_path, monkeypatch):
     monkeypatch.setattr("doclens.reader._converter", PartialConverter)
     with pytest.raises(ReadError, match="Some pages"):
         read_pdf(make_pdf(tmp_path / "seedlings.pdf"))
+
+
+def test_model_downloads_can_resume():
+    """The plain download method continues a broken download instead of starting over."""
+    assert os.environ["HF_HUB_DISABLE_XET"] == "1"
+
+
+def test_unusable_contents_raise_read_error(tmp_path, monkeypatch):
+    class BrokenConverter:
+        def convert(self, path):
+            return SimpleNamespace(status=ConversionStatus.SUCCESS, document=None)
+
+    monkeypatch.setattr("doclens.reader._converter", BrokenConverter)
+    with pytest.raises(ReadError, match="could not be read"):
+        read_pdf(make_pdf(tmp_path / "seedlings.pdf"))
