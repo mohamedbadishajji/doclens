@@ -1,4 +1,4 @@
-"""Index the new PDFs in the inbox folder."""
+"""Index the new PDFs in the inbox folder, then describe their figures."""
 
 import hashlib
 from collections.abc import Callable
@@ -12,6 +12,8 @@ from doclens.models import Extracted, QueuedFigure
 from doclens.reader import ReadError, read_pdf
 from doclens.store import Store, utc_now
 
+MIN_FIGURE_PIXELS = 100  # smaller images are logos and icons
+
 
 @dataclass
 class ScanResult:
@@ -19,6 +21,7 @@ class ScanResult:
     failed: list[dict]  # {"filename", "error"}
     finished_at: str
     error: str | None  # a problem with DocLens itself, not with one PDF
+    described: int = 0  # figures that became searchable
 
 
 class Ingestor:
@@ -29,12 +32,14 @@ class Ingestor:
         index: Index,
         read: Callable[[Path], Extracted] = read_pdf,
         settle_seconds: float = 2,
+        describe: Callable[[], int] = lambda: 0,
     ):
         self.data_dir = data_dir
         self.store = store
         self.index = index
         self.read = read
         self.settle_seconds = settle_seconds
+        self.describe = describe  # describes some waiting figures and returns how many
 
     def scan(self) -> ScanResult:
         indexed: list[str] = []
@@ -59,9 +64,13 @@ class Ingestor:
             else:
                 self.store.finish(doc_id)
                 indexed.append(path.name)
-        return ScanResult(
-            indexed, failed, utc_now().isoformat(timespec="seconds"), "; ".join(errors) or None
-        )
+        described = 0
+        try:
+            described = self.describe()
+        except Exception as e:
+            errors.append(f"Charts: {e}")
+        finished_at = utc_now().isoformat(timespec="seconds")
+        return ScanResult(indexed, failed, finished_at, "; ".join(errors) or None, described)
 
     def _settled_files(self) -> list[Path]:
         """PDFs whose size is not changing. The others are still being copied."""
@@ -78,6 +87,8 @@ class Ingestor:
         extracted = self.read(path)
         self.index.add(make_pieces(doc_id, path.name, extracted.blocks))
         for n, figure in enumerate(extracted.figures):
+            if min(figure.width, figure.height) < MIN_FIGURE_PIXELS:
+                continue
             id = piece_id(doc_id, "figure", n)
             image_path = f"figures/{id}.png"  # relative to data_dir
             target = self.data_dir / image_path

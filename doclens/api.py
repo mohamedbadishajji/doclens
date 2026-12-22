@@ -25,6 +25,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from doclens import MODELS_DIR
 from doclens.answer import Answer, Answerer
 from doclens.config import Settings
+from doclens.figures import BATCH, describe_pending
 from doclens.index import FastEmbedder, FastReranker, Index, IndexBusy, open_client
 from doclens.ingest import Ingestor, ScanResult
 from doclens.llm import ModelChain, NoModelAvailable, gemini_model, groq_model
@@ -38,6 +39,7 @@ OPEN_AFTER_SECONDS = 1.5  # the server needs a moment before the page can load
 STATIC = Path(__file__).parent / "static"
 MAX_PDF_BYTES = 200 * 1024 * 1024
 MAX_NAME = 200
+CHART_SHARE = 0.8  # of Flash-Lite's daily requests. The rest is kept for questions.
 
 BUSY = (
     "DocLens is already running, or another program has its search data open. "
@@ -106,7 +108,8 @@ class ScanRunner:
                 finished_at = utc_now().isoformat(timespec="seconds")
                 results.append(ScanResult([], [], finished_at, f"The folder check stopped: {e}"))
             with self._lock:
-                if self._again:
+                # A full batch of figures means that more are probably waiting.
+                if self._again or results[-1].described >= BATCH:
                     self._again = False
                     continue
                 self.last = _joined(results)
@@ -122,6 +125,7 @@ def _joined(results: list[ScanResult]) -> ScanResult:
         list(failed.values()),
         results[-1].finished_at,
         results[-1].error,
+        sum(r.described for r in results),
     )
 
 
@@ -293,9 +297,14 @@ def build_services(settings: Settings) -> Services:
         models.append(gemini_model(settings.lite_model, settings.lite_daily, gemini))
     if groq:
         models.append(groq_model(settings.groq_model, settings.groq_daily, groq))
+    ingestor = Ingestor(data_dir, store, index)
+    if gemini:  # Groq's model cannot see images, so without Gemini the figures wait
+        share = int(settings.lite_daily * CHART_SHARE)
+        chart_chain = ModelChain([gemini_model(settings.lite_model, share, gemini)], store)
+        ingestor.describe = lambda: describe_pending(store, chart_chain, index, data_dir)
     return Services(
         store=store,
-        ingestor=Ingestor(data_dir, store, index),
+        ingestor=ingestor,
         answerer=Answerer(index, ModelChain(models, store), data_dir),
         data_dir=data_dir,
         limits={model.name: model.daily_limit for model in models},

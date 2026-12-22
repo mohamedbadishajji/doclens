@@ -1,10 +1,13 @@
 import base64
 import json
+import socket
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 
 import pytest
 
+from doclens import llm
 from doclens.llm import (
     Model,
     ModelChain,
@@ -173,6 +176,19 @@ def test_api_errors_are_translated_without_retry_or_key(server, make, status, er
     assert KEY not in str(e.value)
     assert e.value.__cause__ is None and e.value.__suppress_context__
     assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize("make", [gemini_model, groq_model])
+def test_slow_model_is_given_up(monkeypatch, make):
+    """So the next model gets its turn soon."""
+    assert llm.TIMEOUT_SECONDS == 25
+    monkeypatch.setattr(llm, "TIMEOUT_SECONDS", 0.3)
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        url = f"http://127.0.0.1:{silent.getsockname()[1]}"
+        started = time.monotonic()
+        with pytest.raises(ModelError):
+            make("m", 1, KEY, base_url=url).call("question", [])
+    assert time.monotonic() - started < 5
 
 
 def test_blocked_gemini_reply_is_an_error(server):

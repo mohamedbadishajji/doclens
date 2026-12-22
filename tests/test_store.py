@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import datetime, timezone
 
 import pytest
@@ -81,3 +82,21 @@ def test_summary_covers_only_recent_days(store, clock):
         "failed": [{"filename": "bad.pdf", "error": "unreadable"}],
         "figures_waiting": 1,
     }
+
+
+def test_older_database_still_works(tmp_path):
+    """Databases made before a failed figure's time was recorded."""
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.execute(
+        """CREATE TABLE figures (id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, filename TEXT NOT NULL,
+           page INTEGER NOT NULL, caption TEXT NOT NULL, image_path TEXT NOT NULL,
+           done INTEGER NOT NULL DEFAULT 0)"""
+    )
+    db.execute("INSERT INTO figures VALUES ('f', 'd', 'a.pdf', 1, '', 'figures/f.png', 0)")
+    db.commit()
+    db.close()
+    store = Store(path)
+    assert [f.id for f in store.pending_figures(10)] == ["f"]
+    store.figure_failed("f")
+    assert Store(path).pending_figures(10) == []

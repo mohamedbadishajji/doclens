@@ -74,8 +74,23 @@
   - `main()` stops with a plain message when there is no API key or port 8000 is taken.
 - The page is several files, not one. `three.min.js` is Three.js 0.159, the last version that works
   as a plain script; it prints a harmless warning in the browser console.
-- Page figures are shown from `/figures/{id}.png`. Task 8 makes figures searchable; until then the
-  page says how many are waiting.
+- Page figures are shown from `/figures/{id}.png`. The page says how many are still waiting to be
+  described.
 - `docs/mockup/` holds the old mockups and is not in Git.
 
-## Tasks 8 to 10: not started
+## Task 8: done
+- `doclens/figures.py` and `tests/test_figures.py`. The full suite is 124 tests, 2 of them `live`.
+- Tried with the real models and a separate library: "How tall were the seedlings under blue light?"
+  was answered "24 cm", a value found only in the chart, with the chart as the source.
+- Changes from the plan:
+  - `describe_pending` also takes `data_dir`, because `image_path` is relative to it.
+  - Flash-Lite may use 80 % of its daily requests for charts. The rest is kept for questions.
+  - A chart that fails is tried again after an hour, so it does not block the others. This adds a
+    `failed_at` column, also to existing databases.
+  - Describing stops after two failures in a row, because the model is then probably down.
+  - Charts are described 10 at a time. After a full batch, another folder check follows by itself.
+  - Without a Gemini key the charts wait, because Groq's model cannot see images.
+- The wait for one model is now 25 seconds instead of 60 (the user's choice). In the test,
+  `gemini-3.8-flash` failed on both questions and Flash-Lite answered, after 29 and 3 seconds.
+
+## Tasks 9 and 10: not started
