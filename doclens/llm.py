@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from doclens.store import Store
 
-TIMEOUT_SECONDS = 60
+TIMEOUT_SECONDS = 25
 
 
 class RateLimited(Exception):
@@ -77,7 +77,7 @@ def gemini_model(name: str, daily_limit: int, api_key: str, base_url: str | None
         api_key=api_key,
         http_options=types.HttpOptions(
             base_url=base_url,
-            timeout=TIMEOUT_SECONDS * 1000,
+            timeout=int(TIMEOUT_SECONDS * 1000),
             # No hidden retries: each one would spend a free request that is not counted.
             retry_options=types.HttpRetryOptions(attempts=1),
         ),

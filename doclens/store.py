@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from doclens.models import Document, QueuedFigure
 
 MAX_ATTEMPTS = 3
+FIGURE_RETRY = timedelta(hours=1)
 # Gemini's free daily limits reset at midnight Pacific time.
 QUOTA_ZONE = ZoneInfo("America/Los_Angeles")
 
@@ -30,7 +31,8 @@ CREATE TABLE IF NOT EXISTS figures (
     page INTEGER NOT NULL,
     caption TEXT NOT NULL,
     image_path TEXT NOT NULL,
-    done INTEGER NOT NULL DEFAULT 0
+    done INTEGER NOT NULL DEFAULT 0,
+    failed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS usage (
     day TEXT NOT NULL,
@@ -52,6 +54,9 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript(SCHEMA)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(figures)")}
+            if "failed_at" not in columns:  # a database from before this column existed
+                db.execute("ALTER TABLE figures ADD COLUMN failed_at TEXT")
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -64,8 +69,8 @@ class Store:
         finally:
             db.close()
 
-    def _timestamp(self) -> str:
-        return self._now().astimezone(timezone.utc).isoformat(timespec="seconds")
+    def _timestamp(self, ago: timedelta = timedelta()) -> str:
+        return (self._now() - ago).astimezone(timezone.utc).isoformat(timespec="seconds")
 
     def _quota_day(self) -> str:
         return self._now().astimezone(QUOTA_ZONE).date().isoformat()
@@ -121,17 +126,24 @@ class Store:
             )
 
     def pending_figures(self, limit: int) -> list[QueuedFigure]:
+        """The oldest waiting figures, without those that failed in the last hour."""
         with self._connect() as db:
             rows = db.execute(
                 """SELECT id, doc_id, filename, page, caption, image_path
-                   FROM figures WHERE done = 0 ORDER BY rowid LIMIT ?""",
-                (limit,),
+                   FROM figures
+                   WHERE done = 0 AND (failed_at IS NULL OR failed_at <= ?)
+                   ORDER BY rowid LIMIT ?""",
+                (self._timestamp(ago=FIGURE_RETRY), limit),
             ).fetchall()
         return [QueuedFigure(**row) for row in rows]
 
     def figure_done(self, id: str) -> None:
         with self._connect() as db:
             db.execute("UPDATE figures SET done = 1 WHERE id = ?", (id,))
+
+    def figure_failed(self, id: str) -> None:
+        with self._connect() as db:
+            db.execute("UPDATE figures SET failed_at = ? WHERE id = ?", (self._timestamp(), id))
 
     # Daily usage
 
@@ -159,12 +171,11 @@ class Store:
     # Summary
 
     def summary(self, days: int) -> dict:
-        since = (self._now() - timedelta(days=days)).astimezone(timezone.utc)
         with self._connect() as db:
             rows = db.execute(
                 """SELECT filename, status, error FROM documents
                    WHERE finished_at >= ? ORDER BY finished_at, rowid""",
-                (since.isoformat(timespec="seconds"),),
+                (self._timestamp(ago=timedelta(days=days)),),
             ).fetchall()
             [waiting] = db.execute("SELECT COUNT(*) FROM figures WHERE done = 0").fetchone()
         return {

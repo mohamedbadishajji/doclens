@@ -200,7 +200,7 @@ function renderScan(running, last) {
   $("scan").setAttribute("aria-disabled", String(running));
   $("scan").textContent = running ? "Checking folder" : "Check folder now";
   $("scan-status").classList.toggle("problem", !running && Boolean(last?.error));
-  $("scan-status").textContent = running ? "Reading new PDFs. This can take a few minutes. You can keep asking questions." : scanSummary(last);
+  $("scan-status").textContent = running ? "Reading new PDFs and their charts. This can take a few minutes. You can keep asking questions." : scanSummary(last);
 }
 function scanSummary(last) {
   if (!last) return "";
@@ -208,6 +208,7 @@ function scanSummary(last) {
   if (last.error) return `The check at ${time} had a problem. ${last.error}`;
   const parts = [];
   if (last.indexed.length) parts.push(`${last.indexed.length} added.`);
+  if (last.described) parts.push(`${last.described} ${last.described === 1 ? "chart" : "charts"} can now be searched.`);
   if (last.failed.length) parts.push(`${last.failed.length} could not be read.`);
   return `Checked at ${time}. ${parts.join(" ") || "No new PDFs."}`;
 }

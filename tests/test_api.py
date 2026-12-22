@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from doclens import api
 from doclens.answer import Answer, Source
 from doclens.api import Services, create_app
+from doclens.figures import BATCH
 from doclens.index import open_client
 from doclens.ingest import ScanResult
 from doclens.llm import NoModelAvailable
@@ -25,6 +26,7 @@ class FakeIngestor:
         self.gate = threading.Event()
         self.gate.set()
         self.scans = 0
+        self.described = []
         self.error = None
 
     def scan(self):
@@ -33,7 +35,10 @@ class FakeIngestor:
         self.gate.wait(5)
         if self.error:
             raise self.error
-        return ScanResult([f"{number}.pdf"], [], "2026-12-22T08:00:00+00:00", None)
+        described = self.described.pop(0) if self.described else 0
+        return ScanResult(
+            [f"{number}.pdf"], [], "2026-12-22T08:00:00+00:00", None, described
+        )
 
 
 class FakeAnswerer:
@@ -109,6 +114,13 @@ def test_scan_crash_is_reported(client, services):
     response = client.post("/ingest/scan").json()
     assert response["started"] is True
     assert "disk full" in response["last_scan"]["error"]
+
+
+def test_many_figures_are_described_in_several_rounds(client, services):
+    services.ingestor.described = [BATCH, BATCH, 3]
+    client.post("/ingest/scan")
+    assert wait_for_scan(client)["described"] == 2 * BATCH + 3
+    assert services.ingestor.scans == 3
 
 
 # Questions
@@ -295,6 +307,20 @@ def test_busy_index_is_explained(folder, monkeypatch):
         "DocLens is already running, or another program has its search data open. "
         "Close it and try again."
     )
+
+
+def test_charts_leave_requests_for_answers(folder, monkeypatch):
+    """Both use the same model. Charts can wait, a question cannot."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("LITE_DAILY", "10")
+    made = []
+    monkeypatch.setattr(api, "describe_pending", lambda store, chain, *a: made.append(chain) or 0)
+    services = api.build_services(api.Settings())
+    services.ingestor.describe()
+    services.answerer.index._client.close()
+    [chain] = made
+    assert [(m.name, m.daily_limit) for m in chain._models] == [("gemini-3.5-flash-lite", 8)]
+    assert services.limits["gemini-3.5-flash-lite"] == 10
 
 
 def test_missing_keys_are_explained(folder, monkeypatch):

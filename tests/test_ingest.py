@@ -29,6 +29,12 @@ class FakeReader:
         if content.startswith("crash"):
             raise RuntimeError("no internet")
         figures = [Figure(2, b"png bytes", "Figure 1", 400, 300)] if "figure" in content else []
+        if "logo" in content:
+            figures = [
+                Figure(1, b"icon", "", 99, 300),
+                Figure(1, b"line", "", 400, 99),
+                Figure(1, b"chart", "", 100, 100),
+            ]
         return Extracted([Block("text", content, 1, "Intro")], figures)
 
 
@@ -123,6 +129,32 @@ def test_figures_are_saved_and_queued(ingestor, inbox, store, tmp_path):
     assert (figure.filename, figure.page, figure.caption) == ("a.pdf", 2, "Figure 1")
     assert figure.image_path == f"figures/{figure.id}.png"
     assert (tmp_path / figure.image_path).read_bytes() == b"png bytes"
+
+
+def test_small_images_are_skipped(ingestor, inbox, store, tmp_path):
+    """Logos and icons would use up the daily limit."""
+    (inbox / "a.pdf").write_text("logo")
+    ingestor.scan()
+    [figure] = store.pending_figures(10)
+    assert (tmp_path / figure.image_path).read_bytes() == b"chart"
+
+
+def test_figures_are_described_after_reading(ingestor, inbox, store):
+    (inbox / "a.pdf").write_text("with a figure")
+    ingestor.describe = lambda: len(store.pending_figures(10))
+    result = ingestor.scan()
+    assert (result.indexed, result.described, result.error) == (["a.pdf"], 1, None)
+
+
+def test_figure_problem_does_not_undo_the_scan(ingestor, inbox):
+    def fail():
+        raise RuntimeError("disk full")
+
+    (inbox / "a.pdf").write_text("hello")
+    ingestor.describe = fail
+    result = ingestor.scan()
+    assert result.indexed == ["a.pdf"]
+    assert result.error == "Charts: disk full"
 
 
 def test_missing_inbox_is_created(tmp_path, store):
