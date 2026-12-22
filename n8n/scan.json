@@ -1,0 +1,140 @@
+{
+  "id": "doclensscan00001",
+  "name": "DocLens: check the folder",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "every-5-minutes",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/ingest/scan",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "check-the-folder",
+      "name": "Check the folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One problem sends one email. n8n remembers the last problem between the checks.\nconst memory = $getWorkflowStaticData('global');\nconst reply = $input.first().json;\n\nlet problem = '';\nif (reply.started === undefined) {\n  // Two checks in a row, so that restarting DocLens does not send an email.\n  memory.missed = (memory.missed || 0) + 1;\n  if (memory.missed < 2) return [];\n  problem = 'DocLens is not answering, so new PDFs are not being read.\\n' +\n    'To start it, double-click \"Start DocLens.bat\".';\n} else {\n  memory.missed = 0;\n  const last = reply.last_scan;\n  if (!reply.started || !last) return [];\n  const lines = last.failed.map((f) => `- ${f.filename}: ${f.error}`);\n  if (lines.length) lines.unshift('These PDFs could not be read:');\n  if (last.error) lines.push(`The folder check had a problem: ${last.error}`);\n  problem = lines.join('\\n');\n}\n\nif (!problem) {\n  memory.alert = '';\n  return [];\n}\nif (problem === memory.alert) return [];\nmemory.waiting = problem;\nreturn [{ json: { subject: 'DocLens needs your attention', text: problem } }];\n"
+      },
+      "id": "find-new-problems",
+      "name": "Find new problems",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "send-email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs only after the email was sent. If sending fails, the next check tries again.\nconst memory = $getWorkflowStaticData('global');\nmemory.alert = memory.waiting;\nreturn [{ json: { remembered: true } }];\n"
+      },
+      "id": "remember-the-alert",
+      "name": "Remember the alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Check the folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the folder": {
+      "main": [
+        [
+          {
+            "node": "Find new problems",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find new problems": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Remember the alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

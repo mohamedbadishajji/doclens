@@ -114,4 +114,28 @@
   - After describing stops early because the model is busy, it goes on only at the next folder check.
     Task 10 makes that automatic.
 
-## Task 10: not started
+## Task 10: built, waiting for the user's email settings
+- `n8n/scan.json`, `n8n/weekly-summary.json`, `n8n/start.ps1`, `Start n8n.bat`, `README.md` and
+  `tests/test_n8n.py` (runs the workflows' code in Node.js).
+- n8n 2.49.9 is in `.n8n-app`. Its data is in `data/n8n`, where both workflows are already imported,
+  not published and without addresses. The user still has to create the owner account, enter the Gmail
+  app password and publish them. No real email has been sent yet.
+- Tried in n8n with a test library, a local mail server and a check every minute: a damaged PDF sent
+  one email over several checks, a closed DocLens sent one, and the weekly summary was right.
+- Additions to the plan: DocLens is reported as closed only after two missed checks, so a restart
+  sends nothing. An alert counts as sent only after the email went out.
+- Installing: `--ignore-scripts`, because a Kafka part needs C++ build tools. C: lost about 1 GB in ten
+  minutes during the install, probably to the Windows Search index, so `.n8n-app` and `.cache` are
+  marked "not indexed".
+- n8n warns that later versions will need Docker. The pinned version does not; do not update it blindly.
+
+## After Task 10: improvements to discuss with the user
+Suggested on 2026-12-22. The user wants to come back to these once Task 10 is finished; none is
+approved yet. Suggested order: 1, 2 and 5 first. The approved page style stays.
+1. Open the PDF at the cited page from a source.
+2. Try Flash-Lite first. `gemini-3.8-flash` has never answered and costs up to 25 seconds a question.
+3. Keep past questions and answers.
+4. Limit a question to chosen PDFs.
+5. Remove a PDF from the page, the search data, the records and the inbox.
+6. Follow-up questions that use the previous one.
+7. Describe identical images in a PDF only once (about a third of the images in one test PDF).
