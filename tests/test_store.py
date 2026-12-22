@@ -1,5 +1,5 @@
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -117,3 +117,24 @@ def test_removed_document_can_be_added_again(store):
     assert store.should_ingest("a")
     store.queue_figure(figure)
     assert len(store.pending_figures(10)) == 2
+
+
+def test_questions_are_kept_newest_first(store, clock):
+    first = store.save_question("How?", {"text": "It grows [1].", "found": True})
+    clock.time += timedelta(days=30)
+    second = store.save_question("Où ?", {"text": "", "found": False})
+
+    assert store.question(first.id) == first
+    assert (first.question, first.answer["text"]) == ("How?", "It grows [1].")
+    assert store.questions() == [
+        {"id": second.id, "asked_at": second.asked_at, "question": "Où ?", "found": False},
+        {"id": first.id, "asked_at": first.asked_at, "question": "How?", "found": True},
+    ]
+
+
+def test_deleted_question_is_gone_and_its_number_is_not_used_again(store):
+    first = store.save_question("How?", {"found": True})
+    assert store.delete_question(first.id) is True
+    assert store.delete_question(first.id) is False
+    assert store.question(first.id) is None
+    assert store.save_question("Where?", {"found": True}).id != first.id

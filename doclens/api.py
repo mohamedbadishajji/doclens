@@ -23,13 +23,13 @@ from pydantic import BaseModel, StringConstraints
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from doclens import MODELS_DIR
-from doclens.answer import Answer, Answerer
+from doclens.answer import Answerer
 from doclens.config import Settings
 from doclens.figures import BATCH, describe_pending
 from doclens.index import FastEmbedder, FastReranker, Index, IndexBusy, open_client
 from doclens.ingest import FileInUse, Ingestor, ScanResult, find_pdf
 from doclens.llm import ModelChain, NoModelAvailable, gemini_model, groq_model
-from doclens.models import Document
+from doclens.models import Asked, Document
 from doclens.store import Store, utc_now
 
 log = logging.getLogger("uvicorn.error")  # shown in the window where DocLens runs
@@ -60,6 +60,7 @@ ASK_FAILED = (
 PDF_GONE = (
     "This PDF is not in the folder data\\inbox any more. It was moved, changed or removed from DocLens."
 )
+QUESTION_GONE = "This question was deleted."
 CHECK_RUNNING = (
     "DocLens is reading PDFs or charts at the moment. Wait until the folder check is finished, "
     "then remove the PDF."
@@ -188,9 +189,10 @@ def create_app(services: Services) -> FastAPI:
         return asdict(saved)
 
     @app.post("/ask")
-    def ask(body: Question) -> Answer:
+    def ask(body: Question) -> Asked:
         try:
-            return services.answerer.answer(body.question)
+            answer = services.answerer.answer(body.question)
+            return services.store.save_question(body.question, asdict(answer))
         except NoModelAvailable as e:
             log.warning("No model answered: %s", e)
             if e.limits_only:
@@ -199,6 +201,23 @@ def create_app(services: Services) -> FastAPI:
         except Exception:
             log.exception("A question failed")
             raise HTTPException(500, ASK_FAILED) from None
+
+    @app.get("/questions")
+    def questions() -> dict:
+        return {"questions": services.store.questions()}
+
+    @app.get("/questions/{id}")
+    def question(id: int) -> Asked:
+        asked = services.store.question(id)
+        if asked is None:
+            raise HTTPException(404, QUESTION_GONE)
+        return asked
+
+    @app.delete("/questions/{id}")
+    def delete_question(id: int) -> dict:
+        if not services.store.delete_question(id):
+            raise HTTPException(404, QUESTION_GONE)
+        return {"deleted": id}
 
     @app.get("/documents")
     def documents() -> dict:

@@ -1,5 +1,6 @@
-"""SQLite records: documents, the figure queue and daily model usage."""
+"""SQLite records: documents, the figure queue, past questions and daily model usage."""
 
+import json
 import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -7,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from doclens.models import Document, QueuedFigure
+from doclens.models import Asked, Document, QueuedFigure
 
 MAX_ATTEMPTS = 3
 FIGURE_RETRY = timedelta(hours=1)
@@ -33,6 +34,12 @@ CREATE TABLE IF NOT EXISTS figures (
     image_path TEXT NOT NULL,
     done INTEGER NOT NULL DEFAULT 0,
     failed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,  -- so a number is never used twice
+    asked_at TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL  -- JSON
 );
 CREATE TABLE IF NOT EXISTS usage (
     day TEXT NOT NULL,
@@ -152,6 +159,35 @@ class Store:
     def figure_failed(self, id: str) -> None:
         with self._connect() as db:
             db.execute("UPDATE figures SET failed_at = ? WHERE id = ?", (self._timestamp(), id))
+
+    # Past questions
+
+    def save_question(self, question: str, answer: dict) -> Asked:
+        asked_at = self._timestamp()
+        with self._connect() as db:
+            id = db.execute(
+                "INSERT INTO questions (asked_at, question, answer) VALUES (?, ?, ?)",
+                (asked_at, question, json.dumps(answer, ensure_ascii=False)),
+            ).lastrowid
+        return Asked(id, asked_at, question, answer)
+
+    def question(self, id: int) -> Asked | None:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM questions WHERE id = ?", (id,)).fetchone()
+        return Asked(**{**row, "answer": json.loads(row["answer"])}) if row else None
+
+    def questions(self) -> list[dict]:
+        """All questions without their answers, the newest first."""
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT id, asked_at, question, json_extract(answer, '$.found') AS found
+                   FROM questions ORDER BY id DESC"""
+            ).fetchall()
+        return [{**row, "found": bool(row["found"])} for row in rows]
+
+    def delete_question(self, id: int) -> bool:
+        with self._connect() as db:
+            return db.execute("DELETE FROM questions WHERE id = ?", (id,)).rowcount == 1
 
     # Daily usage
 

@@ -47,11 +47,19 @@
 
   <section class="result" id="result" hidden aria-labelledby="result-title">
     <h2 id="result-title" tabindex="-1"></h2>
+    <p class="asked" id="asked"></p>
     <div id="answer"></div>
     <div class="sources" id="sources" hidden>
       <h2 class="scramble" id="sources-title">Sources</h2>
       <ol id="source-list"></ol>
     </div>
+  </section>
+
+  <section class="past" id="past" hidden aria-labelledby="past-title">
+    <h2 class="scramble" id="past-title" tabindex="-1">Past questions</h2>
+    <p id="past-status" role="status"></p>
+    <ul class="rows" id="past-list"></ul>
+    <button type="button" class="plain" id="past-more" hidden></button>
   </section>
 
   <section class="library" id="library" aria-labelledby="library-title">
@@ -70,7 +78,7 @@
       <div class="shelf-slot" id="shelf-slot"></div>
       <div class="caption" id="caption" aria-hidden="true"></div>
       <button type="button" class="plain" id="remove-front" hidden>Remove</button>
-      <ul class="documents" id="documents"></ul>
+      <ul class="rows documents" id="documents"></ul>
     </div>
   </section>
 
@@ -82,14 +90,14 @@
 </main>
 
 <input type="file" id="files" accept=".pdf,application/pdf" multiple hidden>
-<dialog class="confirm" id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-name remove-text">
-  <h2 id="remove-title">Remove this PDF?</h2>
-  <p class="confirm-name" id="remove-name"></p>
-  <p id="remove-text">DocLens will no longer use it in answers. The file goes to the Recycle Bin, so you can still get it back.</p>
-  <p class="confirm-problem" id="remove-problem" role="alert"></p>
-  <div class="confirm-buttons">
-    <button type="button" class="plain" id="remove-no" autofocus>Keep PDF</button>
-    <button type="button" class="solid" id="remove-yes">Remove PDF</button>
+<dialog class="paper" id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-name confirm-text">
+  <h2 id="confirm-title"></h2>
+  <p class="paper-name" id="confirm-name"></p>
+  <p id="confirm-text"></p>
+  <p class="paper-problem" id="confirm-problem" role="alert"></p>
+  <div class="paper-buttons">
+    <button type="button" class="plain" id="confirm-no" autofocus></button>
+    <button type="button" class="solid" id="confirm-yes"></button>
   </div>
 </dialog>
 <div class="drop" id="drop" aria-hidden="true"><strong>Drop your PDFs</strong><span>DocLens reads them straight away.</span></div>
