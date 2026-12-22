@@ -177,3 +177,4 @@ Asked for by the user and done on 2026-12-22:
     without. The older 18/20 and 13/20 come from the user's private PDFs and stay in the README.
   - The whole Git history was rewritten: no private questions or examples, and GitHub's no-reply address
     instead of a personal email. Never commit text from the user's own PDFs.
+  - MIT licence added on 2026-12-22, as the user asked. The README lists the parts with other terms.

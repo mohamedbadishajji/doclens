@@ -24,7 +24,8 @@ is shortened. Subtitles: [doclens-demo.srt](docs/demo/doclens-demo.srt).
 [What stays on your PC](#what-stays-on-your-pc-and-what-is-sent) | [Install](#install) | [Use](#use) |
 [Emails with n8n](#automatic-checks-and-emails-n8n) | [Settings](#settings) |
 [Project structure](#project-structure) | [Endpoints](#endpoints) | [Tests](#tests) |
-[Test scores](#test-scores) | [Known limits](#known-limits) | [Troubleshooting](#troubleshooting)
+[Test scores](#test-scores) | [Known limits](#known-limits) | [Troubleshooting](#troubleshooting) |
+[Licence](#licence)
 
 ## Features
 
@@ -479,3 +480,15 @@ These messages are in the window that `Start DocLens.bat` opens.
 |---|---|
 | "n8n is not installed yet. README.md says how to install it." | Follow [Set it up once](#set-it-up-once) |
 | "n8n is already running. Open http://127.0.0.1:5678 in your browser." | Use the window that is already open |
+
+## Licence
+
+DocLens is under the [MIT licence](LICENSE): you can use, change and share it, also commercially, if you
+keep the copyright notice. It comes without any warranty.
+
+These parts have their own terms:
+
+- [Three.js](doclens/static/three-LICENSE.txt) (MIT) and the
+  [Funnel Display font](doclens/static/fonts/funnel-display-LICENSE.txt) (SIL Open Font License).
+- The Python libraries, the search models and n8n, which are downloaded when you install or use DocLens.
+- The generated voice and music in the demo video, which the MIT licence does not cover.
