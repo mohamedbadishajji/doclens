@@ -114,12 +114,12 @@
   - After describing stops early because the model is busy, it goes on only at the next folder check.
     Task 10 makes that automatic.
 
-## Task 10: built, waiting for the user's email settings
+## Task 10: done
 - `n8n/scan.json`, `n8n/weekly-summary.json`, `n8n/start.ps1`, `Start n8n.bat`, `README.md` and
   `tests/test_n8n.py` (runs the workflows' code in Node.js).
-- n8n 2.49.9 is in `.n8n-app`. Its data is in `data/n8n`, where both workflows are already imported,
-  not published and without addresses. The user still has to create the owner account, enter the Gmail
-  app password and publish them. No real email has been sent yet.
+- n8n 2.49.9 is in `.n8n-app`. Its data is in `data/n8n`, where the user set up the emails and
+  published both workflows on 2026-12-22. Gmail accepted the test summary, and the first automatic
+  check reached DocLens and described 9 waiting charts.
 - Tried in n8n with a test library, a local mail server and a check every minute: a damaged PDF sent
   one email over several checks, a closed DocLens sent one, and the weekly summary was right.
 - Additions to the plan: DocLens is reported as closed only after two missed checks, so a restart
