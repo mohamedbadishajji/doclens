@@ -46,7 +46,7 @@ Audio, video, accounts, agents, cloud hosting, Telegram (needs a public address)
 | Search | Qdrant, built into the app, saved on disk | Hybrid search with rank fusion |
 | Re-ranker | FastEmbed: bge-reranker-v2-m3 (int8), multilingual | Best 5 of 30, local |
 | Figure descriptions | Gemini Flash-Lite | Makes figures searchable |
-| Answers | Gemini Flash, then Flash-Lite, then Groq gpt-oss (text only) | Cited answers |
+| Answers | Gemini Flash-Lite, then Flash, then Groq gpt-oss (text only) | Cited answers |
 | Records | SQLite | Files, hashes, figure queue, daily usage |
 | Automation | n8n (Node.js) | Schedules and alerts |
 

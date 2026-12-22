@@ -2,8 +2,8 @@
 /* The DocLens page. Text from documents and models is always inserted as text, never as HTML. */
 const MAX_QUESTION = 2000, COUNTER_FROM = 1800;
 const MODELS = {
-  "gemini-3.8-flash": ["Gemini Flash", "Tried first. Reads charts."],
-  "gemini-3.5-flash-lite": ["Gemini Flash-Lite", "Tried second. Reads charts and describes new ones."],
+  "gemini-3.5-flash-lite": ["Gemini Flash-Lite", "Tried first. Reads charts and describes new ones."],
+  "gemini-3.8-flash": ["Gemini Flash", "Tried second. Reads charts."],
   "openai/gpt-oss-120b": ["Groq gpt-oss-120b", "Last resort. Reads text only."],
 };
 const STATUS = { indexed: "Ready to search", pending: "Waiting to be read", failed: "Could not be read" };
@@ -101,8 +101,12 @@ function sourceCard({ number, piece }) {
   const where = `Page ${piece.page}, ${KINDS[piece.kind] || piece.kind}${piece.heading ? `, under “${piece.heading}”` : ""}`;
   const card = el("article", { className: "source", id: `source-${number}`, tabIndex: -1, ariaLabel: `Source ${number}` },
     el("div", { className: "source-number", textContent: number, ariaHidden: "true" }),
-    el("div", { className: "sheet" }, el("h3", { textContent: softBreaks(piece.filename) }), el("p", { className: "where", textContent: where }), ...pieceContent(piece)));
+    el("div", { className: "sheet" }, el("h3", { textContent: softBreaks(piece.filename) }), el("p", { className: "where", textContent: where }), pageLink(piece), ...pieceContent(piece)));
   return el("li", { className: "depth" }, card);
+}
+/** The browser's own PDF viewer goes to the page after #page=. */
+function pageLink({ doc_id, filename, page }) {
+  return el("a", { className: "plain page-link", href: `/documents/${doc_id}/${encodeURIComponent(filename)}#page=${page}`, target: "_blank", rel: "noopener", textContent: `Open page ${page}`, ariaLabel: `Open page ${page} of ${filename} in a new tab` });
 }
 function pieceContent(piece) {
   if (piece.kind === "table") return markdownTable(piece);
@@ -163,6 +167,7 @@ function shelfPlace() {
     captioned = at;
     const doc = shown.documents[at];
     $("caption").replaceChildren(el("strong", { textContent: softBreaks(doc.filename) }), el("span", { textContent: stateLines(doc).join(" ") }));
+    $("remove-front").setAttribute("aria-label", `Remove ${doc.filename}`);
   }
   return { spot: at + Math.sign(off) * (Math.abs(off) * 2) ** 3 / 2, enter: clamp(box.top / innerHeight) }; // each booklet rests in front for a moment
 }
@@ -172,6 +177,7 @@ function setView(list) {
   $("library").classList.toggle("flat", list || !can);
   $("view-button").textContent = list ? "Show in 3D" : "Show as list";
   $("view-button").hidden = !can;
+  $("remove-front").hidden = list || !can;
 }
 
 /* Library, scan and today's use */
@@ -183,7 +189,11 @@ function stateLines(doc) {
 }
 function renderDocuments(data) {
   shown = data; captioned = -1;
-  $("documents").replaceChildren(...data.documents.map((doc) => el("li", { className: doc.status }, el("h3", { textContent: softBreaks(doc.filename) }), el("div", {}, ...stateLines(doc).map((line) => el("p", { textContent: line }))))));
+  $("documents").replaceChildren(...data.documents.map((doc) => {
+    const remove = el("button", { type: "button", className: "plain", textContent: "Remove", ariaLabel: `Remove ${doc.filename}` });
+    remove.addEventListener("click", () => askToRemove(doc));
+    return el("li", { className: doc.status }, el("h3", { textContent: softBreaks(doc.filename) }), el("div", {}, ...stateLines(doc).map((line) => el("p", { textContent: line }))), remove);
+  }));
   $("library").style.setProperty("--steps", Math.max(data.documents.length - 1, 0));
   $("empty").hidden = data.documents.length > 0;
   setView(listView);
@@ -432,6 +442,28 @@ async function addFiles(files) {
   adding = false;
   refresh();
 }
+/* Removing a PDF, after a question */
+let leaving = null, removing = false; // the PDF in the question, and whether the server is at work
+function askToRemove(doc) {
+  leaving = doc;
+  $("remove-name").textContent = softBreaks(doc.filename); $("remove-problem").textContent = "";
+  $("remove-dialog").showModal();
+}
+$("remove-front").addEventListener("click", () => { if (shown?.documents[captioned]) askToRemove(shown.documents[captioned]); });
+$("remove-no").addEventListener("click", () => $("remove-dialog").close());
+$("remove-yes").addEventListener("click", async () => {
+  if (removing) return;
+  const doc = leaving, busy = (on) => { removing = on; $("remove-yes").setAttribute("aria-disabled", String(on)); $("remove-yes").textContent = on ? "Removing" : "Remove PDF"; };
+  busy(true); $("remove-problem").textContent = "";
+  const { ok, problem } = await call(`/documents/${doc.doc_id}`, { method: "DELETE" });
+  busy(false);
+  if (!ok) { $("remove-problem").textContent = problem; return; }
+  $("remove-dialog").close();
+  $("add-status").textContent = `Removed ${doc.filename}.`;
+  await refresh();
+  $("library-title").focus({ preventScroll: true }); // the button that was used is gone
+});
+
 document.querySelectorAll(".add").forEach((button) => button.addEventListener("click", () => $("files").click()));
 $("files").addEventListener("change", () => { const files = [...$("files").files]; $("files").value = ""; addFiles(files); });
 const holdsFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");

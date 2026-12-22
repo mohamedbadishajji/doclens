@@ -114,6 +114,14 @@ class Store:
             ).fetchall()
         return [Document(**row) for row in rows]
 
+    def remove(self, doc_id: str) -> list[str]:
+        """Forget a document. Returns the image paths of its figures."""
+        with self._connect() as db:
+            rows = db.execute("SELECT image_path FROM figures WHERE doc_id = ?", (doc_id,)).fetchall()
+            db.execute("DELETE FROM figures WHERE doc_id = ?", (doc_id,))
+            db.execute("DELETE FROM documents WHERE doc_id = ?", (doc_id,))
+        return [row["image_path"] for row in rows]
+
     # Figure queue
 
     def queue_figure(self, f: QueuedFigure) -> None:

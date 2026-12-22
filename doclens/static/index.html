@@ -57,7 +57,7 @@
   <section class="library" id="library" aria-labelledby="library-title">
     <div class="stage">
       <div class="library-head">
-        <h2 class="scramble" id="library-title">Library</h2>
+        <h2 class="scramble" id="library-title" tabindex="-1">Library</h2>
         <div class="library-tools">
           <button type="button" class="solid add">Add PDFs</button>
           <button type="button" class="plain" id="scan">Check folder now</button>
@@ -69,6 +69,7 @@
       <p class="empty" id="empty" hidden>No documents yet. Add a PDF, or copy it into the folder data\inbox.</p>
       <div class="shelf-slot" id="shelf-slot"></div>
       <div class="caption" id="caption" aria-hidden="true"></div>
+      <button type="button" class="plain" id="remove-front" hidden>Remove</button>
       <ul class="documents" id="documents"></ul>
     </div>
   </section>
@@ -81,6 +82,16 @@
 </main>
 
 <input type="file" id="files" accept=".pdf,application/pdf" multiple hidden>
+<dialog class="confirm" id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-name remove-text">
+  <h2 id="remove-title">Remove this PDF?</h2>
+  <p class="confirm-name" id="remove-name"></p>
+  <p id="remove-text">DocLens will no longer use it in answers. The file goes to the Recycle Bin, so you can still get it back.</p>
+  <p class="confirm-problem" id="remove-problem" role="alert"></p>
+  <div class="confirm-buttons">
+    <button type="button" class="plain" id="remove-no" autofocus>Keep PDF</button>
+    <button type="button" class="solid" id="remove-yes">Remove PDF</button>
+  </div>
+</dialog>
 <div class="drop" id="drop" aria-hidden="true"><strong>Drop your PDFs</strong><span>DocLens reads them straight away.</span></div>
 
 <script src="three.min.js"></script>

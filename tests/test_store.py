@@ -100,3 +100,20 @@ def test_older_database_still_works(tmp_path):
     assert [f.id for f in store.pending_figures(10)] == ["f"]
     store.figure_failed("f")
     assert Store(path).pending_figures(10) == []
+
+
+def test_removed_document_can_be_added_again(store):
+    figure = QueuedFigure("f", "a", "a.pdf", 1, "", "figures/f.png")
+    for doc_id in ("a", "b"):
+        store.start(doc_id, f"{doc_id}.pdf")
+        store.finish(doc_id)
+    store.queue_figure(figure)
+    store.queue_figure(QueuedFigure("g", "b", "b.pdf", 1, "", "figures/g.png"))
+    store.figure_done("f")
+
+    assert store.remove("a") == ["figures/f.png"]
+    assert [d.doc_id for d in store.documents()] == ["b"]
+    assert [f.id for f in store.pending_figures(10)] == ["g"]
+    assert store.should_ingest("a")
+    store.queue_figure(figure)
+    assert len(store.pending_figures(10)) == 2

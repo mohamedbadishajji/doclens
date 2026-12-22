@@ -109,7 +109,6 @@
 - Known limits:
   - Small print in figures can be misread. In one test report, a price in a small copy of a
     larger figure was described wrongly.
-  - Identical logos in one PDF are each described separately, which uses extra requests.
   - Scanned PDFs use Docling's default text recognition, not tried with Arabic or Cyrillic.
   - After describing stops early because the model is busy, it goes on only at the next folder check.
     Task 10 makes that automatic.
@@ -129,13 +128,23 @@
   marked "not indexed".
 - n8n warns that later versions will need Docker. The pinned version does not; do not update it blindly.
 
-## After Task 10: improvements to discuss with the user
-Suggested on 2026-12-22. The user wants to come back to these once Task 10 is finished; none is
-approved yet. Suggested order: 1, 2 and 5 first. The approved page style stays.
-1. Open the PDF at the cited page from a source.
-2. Try Flash-Lite first. `gemini-3.8-flash` has never answered and costs up to 25 seconds a question.
-3. Keep past questions and answers.
-4. Limit a question to chosen PDFs.
-5. Remove a PDF from the page, the search data, the records and the inbox.
-6. Follow-up questions that use the previous one.
-7. Describe identical images in a PDF only once (about a third of the images in one test PDF).
+## After Task 10: improvements
+
+Approved by the user and done on 2026-12-22:
+- **Open the PDF at the cited page.** Each source has an "Open page" button. The file is found by its
+  content, so it may have been renamed in the inbox.
+- **Flash-Lite is tried first**, then Flash, then Groq. With the search included, two questions took 16
+  and 19 seconds. The first question after a start took 45 seconds, because the models load then.
+- **Remove a PDF**, in the list and in the 3D view, after a confirmation. The file goes to the Recycle
+  Bin (`send2trash`); the search data, records and figures are deleted. DocLens refuses while a folder
+  check is running, or when another program has the file open, and then changes nothing.
+- **Identical images in one PDF are queued once.** Only exact copies count: the same logo cut out one
+  pixel differently is queued again.
+  - The repeated logos seen in one test PDF are nearly all under 100 pixels, which Task 8 already
+    skips. The user's copy was read without that limit, probably by a DocLens that was started before
+    it was added. Read again with today's code, that PDF has 2 charts to describe instead of 39.
+
+Suggested, not approved yet:
+1. Keep past questions and answers.
+2. Limit a question to chosen PDFs.
+3. Follow-up questions that use the previous one.

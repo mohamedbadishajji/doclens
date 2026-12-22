@@ -1,5 +1,5 @@
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from threading import Thread
 from zlib import crc32
 
@@ -202,3 +202,10 @@ def real_index():
 @pytest.mark.parametrize("language", ["en", "fr", "ar"])
 def test_real_models_find_the_meaning_in_any_language(real_index, question, language):
     assert real_index[language].search(question)[0].text == TEXTS[language][0]
+
+
+def test_removing_a_document_keeps_the_others(index):
+    other = replace(make_piece(1), doc_id="other")
+    index.add([make_piece(0), make_piece(2, "figure"), other])
+    index.remove("d")
+    assert index.search("plant") == [other]

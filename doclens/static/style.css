@@ -128,6 +128,7 @@ h1 .line { display: block; white-space: nowrap; }
 .selected .sheet::after { scale: 1 1; }
 .sheet h3 { font-weight: 600; font-size: clamp(20px, 2vw, 29px); line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .where { color: var(--on-pearl-quiet); margin: 8px 0 24px; }
+.page-link { display: inline-block; color: inherit; text-decoration: none; margin-bottom: 28px; }
 .passage { white-space: pre-line; max-width: 66ch; }
 .table-scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -154,17 +155,30 @@ figcaption { white-space: pre-line; max-width: 66ch; }
 .shelf-slot { flex: 1; min-height: 0; }
 .caption { text-align: center; min-height: 4.7em; overflow-wrap: anywhere; }
 .caption strong { display: block; font-weight: 600; font-size: 21px; line-height: 1.3; }
+#remove-front { align-self: center; margin-top: 12px; }
 .documents { list-style: none; padding: 0; margin-top: 22px; }
-.documents li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24ch); gap: 24px; align-items: baseline; padding: 18px 0; border-top: 1px solid var(--rule); }
+.documents li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24ch) auto; gap: 24px; align-items: baseline; padding: 18px 0; border-top: 1px solid var(--rule); }
 .documents h3 { font-weight: 550; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .documents p { line-height: 1.4; color: var(--quiet); }
 .documents .failed p:first-child, .documents .pending p:first-child { color: var(--fg); font-weight: 600; }
 .documents .failed p:first-child { color: var(--bad); }
+.library:not(.flat) .documents button { display: none; } /* #remove-front does it there */
 .library:not(.flat) .documents { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .empty { font-size: 24px; max-width: 34ch; margin: 6vh 0; }
 .library.flat { height: auto; }
 .library.flat .stage { position: static; height: auto; min-height: 80svh; padding-bottom: 120px; }
 .library.flat .shelf-slot, .library.flat .caption { display: none; }
+
+/* Asking before a PDF is removed */
+.confirm { margin: auto; width: min(560px, calc(100vw - 40px)); max-height: calc(100svh - 40px); overflow: auto; padding: clamp(24px, 4vw, 44px); border: 0; border-radius: 2px; background: #f8f6f0; color: var(--navy); box-shadow: 0 40px 90px -20px rgb(1 4 12 / .7); }
+.confirm[open] { animation: laid .55s var(--out); }
+.confirm::backdrop { background: rgb(10 23 52 / .82); }
+@keyframes laid { from { opacity: 0; transform: perspective(1100px) translateY(60px) rotateX(-22deg); } }
+.confirm h2 { font-weight: 550; font-size: clamp(30px, 4vw, 44px); line-height: 1.08; letter-spacing: -.03em; }
+.confirm-name { font-weight: 600; margin: 16px 0 6px; overflow-wrap: anywhere; }
+.confirm-problem:not(:empty) { overflow-wrap: anywhere; margin-top: 18px; border-left: 5px solid var(--coral); padding-left: 14px; font-weight: 600; }
+.confirm-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.confirm .solid[aria-disabled=true] { color: inherit; }
 
 /* Used today */
 .today { padding: 120px var(--gutter) 110px; min-height: 100svh; }
@@ -193,6 +207,7 @@ figcaption { white-space: pre-line; max-width: 66ch; }
   .source-number { margin-bottom: 18px; }
   .stage { padding-top: 90px; }
   .documents li { grid-template-columns: 1fr; gap: 4px; }
+  .documents .plain { justify-self: start; margin-top: 10px; }
   .usage { grid-auto-flow: row; gap: 48px; }
   .beaker-slot { height: 240px; }
 }

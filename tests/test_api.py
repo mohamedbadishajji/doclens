@@ -1,5 +1,7 @@
+import hashlib
 import threading
 import time
+from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
@@ -10,7 +12,7 @@ from doclens.answer import Answer, Source
 from doclens.api import Services, create_app
 from doclens.figures import BATCH
 from doclens.index import open_client
-from doclens.ingest import ScanResult
+from doclens.ingest import FileInUse, ScanResult
 from doclens.llm import NoModelAvailable
 from doclens.models import Piece, QueuedFigure
 from doclens.store import Store
@@ -28,6 +30,7 @@ class FakeIngestor:
         self.scans = 0
         self.described = []
         self.error = None
+        self.removed = []
 
     def scan(self):
         self.scans += 1
@@ -39,6 +42,12 @@ class FakeIngestor:
         return ScanResult(
             [f"{number}.pdf"], [], "2026-12-22T08:00:00+00:00", None, described
         )
+
+
+    def remove(self, doc_id):
+        if self.error:
+            raise self.error
+        self.removed.append(doc_id)
 
 
 class FakeAnswerer:
@@ -274,6 +283,9 @@ def test_other_websites_cannot_ask_or_add(client, services):
     preflight = client.options("/inbox/a.pdf", headers=headers)
     assert "access-control-allow-origin" not in preflight.headers
     assert services.answerer.questions == []
+    headers["Access-Control-Request-Method"] = "DELETE"
+    preflight = client.options("/documents/a", headers=headers)
+    assert "access-control-allow-origin" not in preflight.headers
 
 
 def test_page_and_its_files_are_served(client):
@@ -282,6 +294,65 @@ def test_page_and_its_files_are_served(client):
     assert "default-src 'self'" in page.headers["content-security-policy"]
     # Windows can report the wrong type for scripts, and browsers then refuse to run them.
     assert client.get("/page.js").headers["content-type"].startswith("text/javascript")
+
+
+# Opening and removing a PDF
+
+
+@pytest.fixture
+def document(services):
+    """A PDF with a difficult name, in the inbox folder and in the records."""
+    name = "été #1 100%.pdf"
+    (services.data_dir / "inbox").mkdir()
+    (services.data_dir / "inbox" / name).write_bytes(PDF)
+    doc_id = hashlib.sha256(PDF).hexdigest()
+    services.store.start(doc_id, name)
+    services.store.finish(doc_id)
+    return services.store.documents()[0]
+
+
+def test_pdf_opens_in_the_browser(client, document):
+    response = client.get(f"/documents/{document.doc_id}/{quote(document.filename)}")
+    assert (response.status_code, response.content) == (200, PDF)
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"].startswith("inline")
+
+
+def test_missing_pdf_is_explained_in_words(client, services, document):
+    """The answer fills a browser tab, so it is not JSON."""
+    (services.data_dir / "inbox" / document.filename).unlink()
+    for doc_id in (document.doc_id, "unknown"):
+        response = client.get(f"/documents/{doc_id}/a.pdf")
+        assert (response.status_code, response.text) == (404, api.PDF_GONE)
+
+
+def test_pdf_can_be_removed(client, services, document):
+    response = client.delete(f"/documents/{document.doc_id}")
+    assert (response.status_code, response.json()) == (200, {"filename": document.filename})
+    assert services.ingestor.removed == [document.doc_id]
+
+
+def test_unknown_pdf_cannot_be_removed(client, services):
+    assert client.delete("/documents/unknown").status_code == 404
+    assert services.ingestor.removed == []
+
+
+def test_pdf_is_not_removed_during_a_folder_check(client, services, document):
+    services.ingestor.gate.clear()
+    client.post("/ingest/scan")
+    response = client.delete(f"/documents/{document.doc_id}")
+    assert (response.status_code, response.json()["detail"]) == (409, api.CHECK_RUNNING)
+    assert services.ingestor.removed == []
+    services.ingestor.gate.set()
+    wait_for_scan(client)
+    assert client.delete(f"/documents/{document.doc_id}").status_code == 200
+
+
+def test_file_in_use_is_explained(client, services, document):
+    services.ingestor.error = FileInUse(document.filename)
+    response = client.delete(f"/documents/{document.doc_id}")
+    assert response.status_code == 409
+    assert document.filename in response.json()["detail"]
 
 
 # Starting
@@ -321,6 +392,17 @@ def test_charts_leave_requests_for_answers(folder, monkeypatch):
     [chain] = made
     assert [(m.name, m.daily_limit) for m in chain._models] == [("gemini-3.5-flash-lite", 8)]
     assert services.limits["gemini-3.5-flash-lite"] == 10
+
+
+def test_flash_lite_is_tried_first(folder, monkeypatch):
+    """Flash was too busy to answer, and waiting for it took up to 25 seconds a question."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    services = api.build_services(api.Settings())
+    services.answerer.index._client.close()
+    order = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "openai/gpt-oss-120b"]
+    assert [model.name for model in services.answerer.chain._models] == order
+    assert list(services.limits) == order
 
 
 def test_missing_keys_are_explained(folder, monkeypatch):
