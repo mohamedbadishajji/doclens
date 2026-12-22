@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     groq_api_key: SecretStr = SecretStr("")
 
-    flash_model: str = "gemini-flash-latest"
-    lite_model: str = "gemini-flash-lite-latest"
+    flash_model: str = "gemini-3.8-flash"
+    lite_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "openai/gpt-oss-120b"
 
     flash_daily: int = 20
