@@ -34,8 +34,12 @@ Copy-Item .env.example .env
 3. Ask a question. Each answer shows the pages it comes from. Check numbers that come from a figure
    against the picture, because small print can be misread. **Open page** shows that page of the PDF
    in a new tab.
+   - **Search in** limits the next questions to the PDFs you choose.
+   - **Ask a follow-up** lets you write "and the second one?". DocLens first completes the question from
+     the ones before it, and shows how it understood it. That uses one more free request.
+   - **Past questions** keeps every question and answer on this PC until you delete it.
 4. To take a PDF out, click **Remove** in the library. DocLens forgets it, and the file goes to the
-   Recycle Bin. This has to wait while a folder check is running.
+   Recycle Bin. Past answers that quote it stay. This has to wait while a folder check is running.
 
 Questions and PDFs can be in different languages. To stop DocLens, close its window.
 

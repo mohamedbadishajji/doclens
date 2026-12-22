@@ -144,7 +144,16 @@ Approved by the user and done on 2026-12-22:
     skips. The user's copy was read without that limit, probably by a DocLens that was started before
     it was added. Read again with today's code, that PDF has 2 charts to describe instead of 39.
 
-Suggested, not approved yet:
-1. Keep past questions and answers.
-2. Limit a question to chosen PDFs.
-3. Follow-up questions that use the previous one.
+Approved and done later on 2026-12-22:
+- **Past questions** are kept with their answers and sources in SQLite, until the user deletes them.
+  Removing a PDF does not delete the answers that quote it; their pictures and page links go.
+- **Choosing PDFs**: "Search in" next to the question box, shown when two or more PDFs can be searched.
+  The choice lasts until the page is reloaded.
+- **Follow-up questions**: a model rewrites the question from the last 3 questions and answers, and the
+  search and the answer then use only the rewritten question. So an answer still comes only from the
+  documents. It costs one more request, and the page shows "Understood as".
+- Tried in a browser with real questions: a short follow-up in French, "And the other one?",
+  was completed correctly from the question before it. The two questions took 35 seconds (the first
+  one after a start) and 32 seconds (both Gemini models failed for the answer, so Groq gave it).
+
+All suggested improvements are done.

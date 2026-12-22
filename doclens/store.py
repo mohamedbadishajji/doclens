@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from doclens.models import Asked, Document, QueuedFigure
 
 MAX_ATTEMPTS = 3
+CONVERSATION = 3  # earlier questions used to understand a follow-up
 FIGURE_RETRY = timedelta(hours=1)
 # Gemini's free daily limits reset at midnight Pacific time.
 QUOTA_ZONE = ZoneInfo("America/Los_Angeles")
@@ -40,7 +41,9 @@ CREATE TABLE IF NOT EXISTS questions (
     asked_at TEXT NOT NULL,
     question TEXT NOT NULL,
     answer TEXT NOT NULL,  -- JSON
-    documents TEXT NOT NULL  -- JSON
+    documents TEXT NOT NULL,  -- JSON
+    understood TEXT,
+    follows INTEGER
 );
 CREATE TABLE IF NOT EXISTS usage (
     day TEXT NOT NULL,
@@ -164,16 +167,29 @@ class Store:
     # Past questions
 
     def save_question(
-        self, question: str, answer: dict, documents: list[dict] | None = None
+        self,
+        question: str,
+        answer: dict,
+        documents: list[dict] | None = None,
+        understood: str | None = None,
+        follows: int | None = None,
     ) -> Asked:
         asked_at = self._timestamp()
         with self._connect() as db:
             id = db.execute(
-                """INSERT INTO questions (asked_at, question, answer, documents)
-                   VALUES (?, ?, ?, ?)""",
-                (asked_at, question, json.dumps(answer), json.dumps(documents)),
+                """INSERT INTO questions
+                       (asked_at, question, answer, documents, understood, follows)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    asked_at,
+                    question,
+                    json.dumps(answer),
+                    json.dumps(documents),
+                    understood,
+                    follows,
+                ),
             ).lastrowid
-        return Asked(id, asked_at, question, answer, documents)
+        return Asked(id, asked_at, question, answer, documents, understood, follows)
 
     def question(self, id: int) -> Asked | None:
         with self._connect() as db:
@@ -182,11 +198,23 @@ class Store:
             return None
         return Asked(**{**row, **{key: json.loads(row[key]) for key in ("answer", "documents")}})
 
+    def conversation(self, id: int) -> list[Asked]:
+        """This question and the ones it follows, the oldest first. Empty if it was deleted."""
+        earlier: list[Asked] = []
+        while id is not None and len(earlier) < CONVERSATION:
+            asked = self.question(id)
+            if asked is None:
+                break
+            earlier.insert(0, asked)
+            id = asked.follows
+        return earlier
+
     def questions(self) -> list[dict]:
         """All questions without their answers, the newest first."""
         with self._connect() as db:
             rows = db.execute(
-                """SELECT id, asked_at, question, json_extract(answer, '$.found') AS found
+                """SELECT id, asked_at, question, understood,
+                          json_extract(answer, '$.found') AS found
                    FROM questions ORDER BY id DESC"""
             ).fetchall()
         return [{**row, "found": bool(row["found"])} for row in rows]

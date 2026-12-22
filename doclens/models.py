@@ -62,6 +62,8 @@ class Asked:
     question: str
     answer: dict  # an `Answer`, as plain data
     documents: list[dict] | None = None  # {"doc_id", "filename"} of the chosen PDFs. None: all
+    understood: str | None = None  # a follow-up, completed from the questions before it
+    follows: int | None = None  # the id of the question before it
 
 
 @dataclass

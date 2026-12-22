@@ -61,6 +61,7 @@ PDF_GONE = (
     "This PDF is not in the folder data\\inbox any more. It was moved, changed or removed from DocLens."
 )
 CHOICE_GONE = "A PDF you chose is not in your library any more. Choose the PDFs again."
+EARLIER_GONE = "The question before this one was deleted. Ask it as a new question."
 QUESTION_GONE = "This question was deleted."
 CHECK_RUNNING = (
     "DocLens is reading PDFs or charts at the moment. Wait until the folder check is finished, "
@@ -87,6 +88,7 @@ class Question(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
     ]
     doc_ids: Annotated[list[str], Field(min_length=1)] | None = None  # None: all PDFs
+    follows: int | None = None  # the id of the question before a follow-up
 
 
 class ScanRunner:
@@ -198,9 +200,18 @@ def create_app(services: Services) -> FastAPI:
             if not names.keys() >= set(body.doc_ids):
                 raise HTTPException(422, CHOICE_GONE)
             chosen = [{"doc_id": id, "filename": names[id]} for id in body.doc_ids]
+        earlier = [] if body.follows is None else services.store.conversation(body.follows)
+        if body.follows is not None and not earlier:
+            raise HTTPException(404, EARLIER_GONE)
         try:
-            answer = services.answerer.answer(body.question, doc_ids=body.doc_ids)
-            return services.store.save_question(body.question, asdict(answer), chosen)
+            full = body.question
+            if earlier:
+                full = services.answerer.complete(body.question, earlier)
+            answer = services.answerer.answer(full, doc_ids=body.doc_ids)
+            understood = full if full != body.question else None
+            return services.store.save_question(
+                body.question, asdict(answer), chosen, understood, body.follows
+            )
         except NoModelAvailable as e:
             log.warning("No model answered: %s", e)
             if e.limits_only:
