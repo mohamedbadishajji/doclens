@@ -172,5 +172,8 @@ Asked for by the user and done on 2026-12-22:
     61 of its 100 credits.
   - The recorder, drawings and edit are in `.cache/video`, which is not in Git.
 - The page printed on the 3D paper showed the old model order. It now says Flash-Lite first.
-- **GitHub**: private repository `doclens`. `evals/questions.yaml` and these notes quote the user's own
-  PDFs, so look at them, and at the Git history, before making it public.
+- **GitHub**: repository `doclens`, made public on 2026-12-22 after a cleaning that the user approved.
+  - The test questions are now about four invented PDFs in `evals/pdfs`. Score: 20/20 with figures, 15/20
+    without. The older 18/20 and 13/20 come from the user's private PDFs and stay in the README.
+  - The whole Git history was rewritten: no private questions or examples, and GitHub's no-reply address
+    instead of a personal email. Never commit text from the user's own PDFs.
