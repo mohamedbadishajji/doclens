@@ -11,3 +11,5 @@ MODELS_DIR = Path(__file__).resolve().parent.parent / "data" / "models"
 
 os.environ.setdefault("HF_HOME", str(MODELS_DIR / "huggingface"))
 os.environ.setdefault("DOCLING_CACHE_DIR", str(MODELS_DIR / "docling"))
+# Plain downloads resume after a dropped connection; Xet downloads start over.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
