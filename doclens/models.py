@@ -61,6 +61,7 @@ class Asked:
     asked_at: str
     question: str
     answer: dict  # an `Answer`, as plain data
+    documents: list[dict] | None = None  # {"doc_id", "filename"} of the chosen PDFs. None: all
 
 
 @dataclass

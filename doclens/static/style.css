@@ -91,7 +91,8 @@ h1 .line { display: block; white-space: nowrap; }
 #count { white-space: nowrap; }
 #ask-status { color: var(--fg); font-weight: 500; }
 
-.hero .add { margin-top: 6px; }
+.hero-tools { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+#choose { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero .plain:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 
 /* Dropping PDFs anywhere on the page */
@@ -142,6 +143,7 @@ figcaption { white-space: pre-line; max-width: 66ch; }
 
 /* Past questions */
 .asked { font-size: clamp(19px, 1.6vw, 24px); color: var(--quiet); max-width: 44em; margin-top: 26px; overflow-wrap: anywhere; }
+.scope { color: var(--quiet); margin-top: 8px; overflow-wrap: anywhere; }
 .past { padding: 120px var(--gutter) 60px; }
 #past-status:not(:empty) { margin-top: 14px; font-weight: 600; }
 .rows .open-past { border: 0; background: none; padding: 0; text-align: left; font-weight: 550; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; text-decoration: underline transparent 2px; text-underline-offset: 5px; transition: text-decoration-color .25s; }
@@ -189,6 +191,13 @@ figcaption { white-space: pre-line; max-width: 66ch; }
 .paper-problem:not(:empty) { overflow-wrap: anywhere; margin-top: 18px; border-left: 5px solid var(--coral); padding-left: 14px; font-weight: 600; }
 .paper-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .paper .solid[aria-disabled=true] { color: inherit; }
+
+/* Choosing PDFs */
+.tick { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; padding: 12px 0; cursor: pointer; overflow-wrap: anywhere; line-height: 1.35; }
+.tick input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--navy); color-scheme: light; cursor: pointer; }
+.tick-all { margin-top: 18px; font-weight: 600; border-bottom: 1px solid #cfd3dc; }
+.ticks { max-height: 42svh; overflow: auto; padding: 4px 6px; margin: 0 -6px; }
+
 
 /* Used today */
 .today { padding: 120px var(--gutter) 110px; min-height: 100svh; }

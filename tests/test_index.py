@@ -209,3 +209,11 @@ def test_removing_a_document_keeps_the_others(index):
     index.add([make_piece(0), make_piece(2, "figure"), other])
     index.remove("d")
     assert index.search("plant") == [other]
+
+
+def test_search_in_chosen_documents_only(index):
+    others = [replace(make_piece(n), doc_id=f"other {n}") for n in (1, 2)]
+    index.add([make_piece(9), make_piece(8, "figure"), *others])
+    assert index.search("plant", doc_ids=["other 1"]) == others[:1]
+    found = index.search("plant", include_figures=False, doc_ids=["d", "other 2"])
+    assert [p.text for p in found] == ["plant 9", "plant 2"]
