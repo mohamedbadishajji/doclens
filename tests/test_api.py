@@ -51,6 +51,9 @@ class FakeIngestor:
 
 
 class FakeAnswerer:
+    def complete(self, question, earlier):
+        return "/".join([q.question for q in earlier] + [question])
+
     def __init__(self):
         self.questions = []
         self.doc_ids = None
@@ -157,6 +160,29 @@ def test_past_question_can_be_opened_and_deleted(client):
     assert client.get("/questions").json() == {"questions": []}
     assert client.get(f"/questions/{asked['id']}").status_code == 404
     assert client.delete(f"/questions/{asked['id']}").status_code == 404
+
+
+def test_follow_up_uses_the_questions_before_it(client, services):
+    first = client.post("/ask", json={"question": "a"}).json()
+    assert (first["understood"], first["follows"]) == (None, None)
+    second = client.post("/ask", json={"question": "b", "follows": first["id"]}).json()
+    client.post("/ask", json={"question": "c", "follows": second["id"]})
+    assert services.answerer.questions == ["a", "a/b", "a/b/c"]
+    assert (second["question"], second["understood"]) == ("b", "a/b")
+    assert second["follows"] == first["id"]
+
+
+def test_follow_up_that_stands_alone_is_not_shown_twice(client, services):
+    first = client.post("/ask", json={"question": "a"}).json()
+    services.answerer.complete = lambda question, earlier: question
+    second = client.post("/ask", json={"question": "b", "follows": first["id"]}).json()
+    assert second["understood"] is None
+
+
+def test_follow_up_to_a_deleted_question_is_explained(client, services):
+    response = client.post("/ask", json={"question": "b", "follows": 7})
+    assert (response.status_code, response.json()["detail"]) == (404, api.EARLIER_GONE)
+    assert services.answerer.questions == []
 
 
 def test_question_without_a_reply_is_not_kept(client, services):

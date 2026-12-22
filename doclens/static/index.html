@@ -34,9 +34,13 @@
       <h1><span class="sr">Ask your PDFs</span><span aria-hidden="true"><span class="line">Ask your</span><span class="line">PDFs</span></span></h1>
       <p class="hero-lead">You get an answer, the file and the page it came from.</p>
       <form id="ask-form" novalidate>
+        <div class="following" id="following" hidden>
+          <p id="following-text"></p>
+          <button type="button" class="plain" id="following-no">Ask something new</button>
+        </div>
         <label class="sr" for="question">Your question</label>
         <div class="ask-box">
-          <textarea id="question" aria-describedby="ask-status" placeholder="What do you want to know?"></textarea>
+          <textarea id="question" aria-describedby="following-text ask-status" placeholder="What do you want to know?"></textarea>
           <button type="submit" id="ask-button">Ask</button>
         </div>
         <div class="under-ask"><p id="ask-status" role="status"></p><p id="count" hidden></p></div>
@@ -51,7 +55,7 @@
   <section class="result" id="result" hidden aria-labelledby="result-title">
     <h2 id="result-title" tabindex="-1"></h2>
     <p class="asked" id="asked"></p>
-    <p class="scope" id="scope" hidden></p>
+    <div class="scope" id="scope"></div>
     <div id="answer"></div>
     <div class="sources" id="sources" hidden>
       <h2 class="scramble" id="sources-title">Sources</h2>

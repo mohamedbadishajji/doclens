@@ -4,7 +4,7 @@ import pytest
 
 from doclens.answer import NOT_FOUND, Answerer
 from doclens.llm import Model, ModelChain, NoModelAvailable
-from doclens.models import Piece
+from doclens.models import Asked, Piece
 from doclens.store import Store
 
 
@@ -137,3 +137,28 @@ def test_only_the_chosen_documents_are_searched(make):
     answerer = make(text_pieces(1), FakeModel(answer="It grows [1]."))
     answerer.answer("How?", doc_ids=["d"])
     assert answerer.index.doc_ids == ["d"]
+
+
+# Follow-up questions
+
+EARLIER = [
+    Asked(1, "", "Combien coûte la carte annuelle ?", {"text": 'Le prix est "32" euros [1][3].'}),
+    Asked(2, "", "Et le billet adulte ?", {"text": "9 euros [2]."}, understood="Prix du billet adulte ?"),
+]
+
+
+def test_follow_up_is_completed_from_the_conversation(make):
+    model = FakeModel(raw='{"question": " Quel est le prix du billet étudiant ? "}')
+    completed = make([], model).complete("Et étudiant ?", EARLIER)
+    assert completed == "Quel est le prix du billet étudiant ?"
+    [(prompt, images)] = model.calls
+    assert images == []
+    for part in ("Combien coûte", "9 euros", "Prix du billet adulte ?", "Et étudiant ?"):
+        assert part in prompt
+    assert "[1]" not in prompt  # source numbers of an old answer would only confuse
+
+
+@pytest.mark.parametrize("raw", ["not json", "[]", '{"question": " "}', '{"question": 5}'])
+def test_unusable_completion_goes_to_the_next_model(make, raw):
+    answerer = make([], FakeModel(raw=raw), FakeModel(raw='{"question": "Full?"}'))
+    assert answerer.complete("And?", EARLIER) == "Full?"

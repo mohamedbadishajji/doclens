@@ -66,15 +66,24 @@ function revealResult() {
   $("result-title").focus({ preventScroll: true });
   scramble($("result-title").lastChild, $("result").dataset.title, 900);
 }
-function showAsked(question, documents) {
+function showAsked({ question, understood, documents, follows }) {
   $("asked").textContent = question;
-  $("scope").hidden = !documents;
-  $("scope").textContent = documents ? `Searched only in ${documents.map((d) => d.filename).join(", ")}` : "";
+  const before = past.find((row) => row.id === follows), notes = [];
+  if (understood) notes.push(el("p", { textContent: `Understood as: ${understood}` }));
+  if (documents) notes.push(el("p", { textContent: `Searched only in ${documents.map((d) => d.filename).join(", ")}` }));
+  if (before) {
+    const back = el("button", { type: "button", textContent: `Follow-up to: ${before.understood || before.question}` });
+    back.addEventListener("click", () => openPast(before));
+    notes.push(back);
+  }
+  $("scope").replaceChildren(...notes);
 }
 /** Show a question that got a reply, new or from the past. */
-function showAnswer({ question, documents, answer: a }) {
-  showAsked(question, documents);
-  if (!a.found) { showResult("No answer found", [el("p", { className: "message", textContent: a.text }), ...by(a)]); return; }
+function showAnswer(asked) {
+  const a = asked.answer, more = el("button", { type: "button", className: "plain follow", textContent: "Ask a follow-up" });
+  more.addEventListener("click", () => followUp(asked));
+  showAsked(asked);
+  if (!a.found) { showResult("No answer found", [el("p", { className: "message", textContent: a.text }), ...by(a), more]); return; }
   const text = el("div", { className: `answer-text${motion ? " reveal" : ""}` });
   const known = new Set(a.sources.map((s) => s.number));
   let n = 0;
@@ -93,10 +102,10 @@ function showAnswer({ question, documents, answer: a }) {
     }
     text.append(p);
   }
-  showResult("Answer", [text, ...(a.warning ? [el("p", { className: "warning", textContent: a.warning })] : []), ...by(a)], a.sources);
+  showResult("Answer", [text, ...(a.warning ? [el("p", { className: "warning", textContent: a.warning })] : []), ...by(a), more], a.sources);
 }
 const by = (a) => a.model ? [el("p", { className: "by", textContent: `Answered by ${modelName(a.model)}` })] : [];
-function showProblem(question, message) { showAsked(question); showResult("No answer", [el("p", { className: "message", textContent: message })]); }
+function showProblem(question, message) { showAsked({ question }); showResult("No answer", [el("p", { className: "message", textContent: message })]); }
 
 function selectSource(number) {
   for (const card of document.querySelectorAll(".source")) card.classList.toggle("selected", card.id === `source-${number}`);
@@ -189,6 +198,18 @@ function setView(list) {
   $("view-button").hidden = !can;
   $("remove-front").hidden = list || !can;
 }
+
+/* A follow-up goes in the same question box, and stays in the same PDFs unless the user changes that */
+let following = null; // the question it follows
+function followUp(asked) {
+  following = asked;
+  choice = asked.documents && asked.documents.map((d) => d.doc_id); renderChoice();
+  $("following").hidden = false; $("following-text").textContent = `Follow-up to: ${asked.understood || asked.question}`;
+  if (!asking) $("question").value = "";
+  goTo("ask"); $("question").focus({ preventScroll: true });
+}
+function endFollowUp() { following = null; $("following").hidden = true; $("following-text").textContent = ""; }
+$("following-no").addEventListener("click", () => { endFollowUp(); $("question").focus({ preventScroll: true }); });
 
 /* Choosing which PDFs to search */
 let choice = null; // their ids, or null for all PDFs, also those added later
@@ -422,12 +443,17 @@ async function call(path, options) {
 }
 
 async function askQuestion(question) {
+  const before = following;
   setAsking(true); $("result").hidden = true; dirty = true;
-  const { ok, data, problem } = await call("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, doc_ids: choice }) });
+  const { ok, data, problem } = await call("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, doc_ids: choice, follows: following?.id }) });
   setAsking(false);
-  if (ok) showAnswer(data); else showProblem(question, problem);
+  if (ok) {
+    if ($("question").value.trim() === question) $("question").value = ""; // the next one may be typed already
+    if (following === before) endFollowUp();
+    await refreshPast(); showAnswer(data);
+  } else showProblem(question, problem);
   dirty = true; revealResult();
-  refresh(); refreshPast();
+  refresh();
 }
 
 /* Past questions */
@@ -440,10 +466,10 @@ async function refreshPast() {
 function renderPast() {
   $("past").hidden = past.length === 0;
   $("past-list").replaceChildren(...(pastAll ? past : past.slice(0, PAST_FIRST)).map((row) => {
-    const open = el("button", { type: "button", className: "open-past", textContent: row.question });
+    const open = el("button", { type: "button", className: "open-past", textContent: row.understood || row.question });
     open.addEventListener("click", () => openPast(row));
-    const remove = el("button", { type: "button", className: "plain", textContent: "Delete", ariaLabel: `Delete the question ${row.question}` });
-    remove.addEventListener("click", () => confirmFirst({ title: "Delete this question?", name: row.question, text: "The question and its answer are deleted for good.", no: "Keep it", yes: "Delete", during: "Deleting", act: () => deletePast(row) }));
+    const remove = el("button", { type: "button", className: "plain", textContent: "Delete", ariaLabel: `Delete the question ${row.understood || row.question}` });
+    remove.addEventListener("click", () => confirmFirst({ title: "Delete this question?", name: row.understood || row.question, text: "The question and its answer are deleted for good.", no: "Keep it", yes: "Delete", during: "Deleting", act: () => deletePast(row) }));
     const when = new Date(row.asked_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
     return el("li", {}, open, el("div", {}, el("p", { textContent: when }), ...(row.found ? [] : [el("p", { textContent: "No answer found." })])), remove);
   }));

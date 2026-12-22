@@ -127,8 +127,8 @@ def test_questions_are_kept_newest_first(store, clock):
     assert store.question(first.id) == first
     assert (first.question, first.answer["text"]) == ("How?", "It grows [1].")
     assert store.questions() == [
-        {"id": second.id, "asked_at": second.asked_at, "question": "Où ?", "found": False},
-        {"id": first.id, "asked_at": first.asked_at, "question": "How?", "found": True},
+        {"id": second.id, "asked_at": second.asked_at, "question": "Où ?", "understood": None, "found": False},
+        {"id": first.id, "asked_at": first.asked_at, "question": "How?", "understood": None, "found": True},
     ]
 
 
@@ -138,3 +138,17 @@ def test_deleted_question_is_gone_and_its_number_is_not_used_again(store):
     assert store.delete_question(first.id) is False
     assert store.question(first.id) is None
     assert store.save_question("Where?", {"found": True}).id != first.id
+
+
+def test_conversation_holds_the_last_questions_in_order(store):
+    ids = [None]
+    for n in range(5):
+        saved = store.save_question(f"q{n}", {"found": True}, understood=f"full q{n}", follows=ids[-1])
+        ids.append(saved.id)
+    assert store.question(ids[2]).follows == ids[1]
+    assert [q.question for q in store.conversation(ids[-1])] == ["q2", "q3", "q4"]
+    assert [q.question for q in store.conversation(ids[2])] == ["q0", "q1"]
+    assert store.questions()[0]["understood"] == "full q4"
+    store.delete_question(ids[4])
+    assert [q.question for q in store.conversation(ids[-1])] == ["q4"]
+    assert store.conversation(ids[4]) == []
