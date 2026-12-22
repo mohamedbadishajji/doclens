@@ -84,6 +84,20 @@ def test_failed_request_is_not_counted_as_a_wrong_answer():
     assert "| text | no answer | no answer |" in table(results)
 
 
+def test_busy_model_is_asked_again():
+    class BusyTwice(FakeAnswerer):
+        def answer(self, text, include_figures=True):
+            self.calls.append(include_figures)
+            if len(self.calls) <= 2:
+                raise NoModelAvailable(["503"], False)
+            return answer()
+
+    answerer = BusyTwice()
+    results = run([question()], answerer, pause=0)
+    assert answerer.calls == [True, True, True, False]
+    assert [r.correct for r in results] == [True, True]
+
+
 def test_used_up_limit_stops_the_run():
     answerer = FakeAnswerer(NoModelAvailable(["daily limit"], True))
     results = run([question(id="a"), question(id="b")], answerer, pause=0)
