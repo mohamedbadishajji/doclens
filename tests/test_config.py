@@ -16,3 +16,10 @@ def test_keys_are_read_but_never_shown(tmp_path, monkeypatch):
     settings = Settings(_env_file=env)
     assert settings.gemini_api_key.get_secret_value() == "example-value"
     assert "example-value" not in repr(settings)
+
+
+def test_default_model_names():
+    settings = Settings(_env_file=None)
+    assert settings.flash_model == "gemini-3.8-flash"
+    assert settings.lite_model == "gemini-3.5-flash-lite"
+    assert settings.groq_model == "openai/gpt-oss-120b"

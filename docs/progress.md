@@ -39,10 +39,13 @@
   - `read_pdf` raises `ReadError` when Docling succeeds but its result cannot be used.
 - `QueuedFigure.image_path` is relative to `data_dir`, for example `figures/{id}.png`.
 
-## Task 5: waiting for the user's keys
-- `doclens/llm.py` is written and tested against a stand-in server. The full suite is 56 tests.
-- Left to do: with the keys in `.env`, list the models each key can use, confirm the three default
-  names in `config.py` exist, and correct them if not.
+## Task 5: done
+- The two Gemini names in the plan no longer exist. The defaults are now `gemini-3.8-flash` and
+  `gemini-3.5-flash-lite`, which Google's pricing page lists as free. Groq's name was right.
+- Google does not publish the free daily limits for these models; the account's own limits are
+  shown in Google AI Studio. The 20 and 500 in `config.py` are still unconfirmed.
+- On 2026-12-22 `gemini-3.8-flash` answered 503 (high demand) or timed out, so it has not yet been
+  seen to answer. Flash-Lite and Groq did.
 - Additions to the plan:
   - The libraries' own retries are off, so every request sent is counted.
   - `NoModelAvailable.limits_only` is False when something other than a limit failed. Task 7 must
@@ -50,11 +53,14 @@
 - Groq's JSON mode needs the word JSON in the prompt (Task 6).
 
 ## Task 6: done
-- `doclens/answer.py`. The full suite is 70 tests. Not yet tried with a real model: that needs keys.
+- `doclens/answer.py`. The full suite is 70 tests. Tried with real models on the sample PDF.
 - Change from the plan: `Answerer` also takes `data_dir`, because `image_path` is relative to it.
 - Additions to the plan: grouped citations such as `[1, 3]` become `[1][3]`, and document text
   cannot close or open a `<source>` tag.
 
-## Task 7: next. Show the user the page mockup with sample data first.
+## Task 7: next, after the user approves the mockup
+- The mockup is `docs/mockup/index.html`. The real page should reuse its code.
+- `GET /documents` should return `figures_waiting` and `usage: [{model, used, limit}]`.
+- The page needs a message for `NoModelAvailable` when `limits_only` is False.
 
 ## Tasks 8 to 10: not started
