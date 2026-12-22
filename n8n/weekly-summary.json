@@ -1,0 +1,115 @@
+{
+  "id": "doclensweekly001",
+  "name": "DocLens: weekly summary",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "mondays-at-8",
+      "name": "Mondays at 8",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/summary?days=7",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "get-the-summary",
+      "name": "Get the summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const week = $input.first().json;\nlet text;\nif (!week.added) {\n  text = 'DocLens is not running, so there is no summary this week.\\n' +\n    'To start it, double-click \"Start DocLens.bat\".';\n} else {\n  const lines = [];\n  if (week.added.length) {\n    lines.push('New PDFs you can ask about:', ...week.added.map((name) => `- ${name}`));\n  } else {\n    lines.push('No new PDFs were added this week.');\n  }\n  if (week.failed.length) {\n    lines.push('', 'PDFs that could not be read:');\n    lines.push(...week.failed.map((f) => `- ${f.filename}: ${f.error}`));\n  }\n  if (week.figures_waiting) {\n    lines.push('', `Charts still waiting to be described: ${week.figures_waiting}`);\n  }\n  text = lines.join('\\n');\n}\nreturn [{ json: { subject: 'Your week in DocLens', text } }];\n"
+      },
+      "id": "write-the-summary",
+      "name": "Write the summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "send-email",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Mondays at 8": {
+      "main": [
+        [
+          {
+            "node": "Get the summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the summary": {
+      "main": [
+        [
+          {
+            "node": "Write the summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the summary": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
