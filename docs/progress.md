@@ -93,4 +93,25 @@
 - The wait for one model is now 25 seconds instead of 60 (the user's choice). In the test,
   `gemini-3.8-flash` failed on both questions and Flash-Lite answered, after 29 and 3 seconds.
 
-## Tasks 9 and 10: not started
+## Task 9: done
+- `evals/questions.yaml` (answers confirmed by the user), `evals/run.py`, `tests/test_evals.py`.
+  Scores are in `README.md`: 18/20 with figures, 13/20 without.
+- The user asked for search in any language. The new models are EmbeddingGemma 300M (q8) and
+  bge-reranker-v2-m3 (int8), about 900 MB together. Live tests cover questions in English, French,
+  Spanish and Arabic on texts in English, French and Arabic.
+  - Search data made with the old model is rebuilt from the saved text at the next start (50 seconds
+    for 142 pieces). PDFs are not read again.
+  - Keywords are matched without word endings and without accents.
+  - A search takes 8 to 11 seconds, about as long as before.
+- Changes from the plan: a question is asked up to 4 times when the model is busy, and counts as "no
+  answer" if it still fails. The run stops when the free limit is used up.
+- Figure descriptions now include the text of screenshots and diagrams.
+- Known limits:
+  - Small print in figures can be misread. In one test report, a price in a small copy of a
+    larger figure was described wrongly.
+  - Identical logos in one PDF are each described separately, which uses extra requests.
+  - Scanned PDFs use Docling's default text recognition, not tried with Arabic or Cyrillic.
+  - After describing stops early because the model is busy, it goes on only at the next folder check.
+    Task 10 makes that automatic.
+
+## Task 10: not started

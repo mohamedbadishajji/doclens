@@ -17,6 +17,7 @@ from doclens.llm import ModelChain, NoModelAvailable, gemini_model
 
 QUESTIONS = Path(__file__).parent / "questions.yaml"
 PAUSE_SECONDS = 5  # the free models also limit the requests per minute
+TRIES = 4  # a busy free model often answers a little later
 
 
 @dataclass
@@ -72,7 +73,7 @@ def run(questions: list[Question], answerer: Answerer, pause: float = PAUSE_SECO
                 results.append(Result(q, figures, None, None, stopped))
                 continue
             try:
-                answer = answerer.answer(q.question, include_figures=figures)
+                answer = _ask(answerer, q.question, figures, pause)
                 result = Result(q, figures, **grade(q, answer), text=answer.text)
             except NoModelAvailable as e:
                 result = Result(q, figures, None, None, f"No answer: {e}")
@@ -81,6 +82,17 @@ def run(questions: list[Question], answerer: Answerer, pause: float = PAUSE_SECO
             print(f"{q.id}, {'with' if figures else 'without'} figures: {_word(result)}", flush=True)
             sleep(pause)
     return results
+
+
+def _ask(answerer: Answerer, question: str, figures: bool, pause: float) -> Answer:
+    """Ask again only when no model answered, never because the answer is wrong."""
+    for tries_left in reversed(range(TRIES)):
+        try:
+            return answerer.answer(question, include_figures=figures)
+        except NoModelAvailable as e:
+            if e.limits_only or not tries_left:
+                raise
+            sleep(pause * 2)
 
 
 def _word(result: Result) -> str:

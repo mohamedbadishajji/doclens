@@ -28,7 +28,7 @@ Audio, video, accounts, agents, cloud hosting, Telegram (needs a public address)
 - No Docker (decided by the user). Built-in Qdrant suits up to about 20,000 pieces and lets
   only one program open the data at a time.
 - Everything is installed on D:, because C: is nearly full.
-- (call) Documents are English research papers or study notes.
+- Documents and questions can be in any language (decided by the user on 2026-12-22).
 
 ## Approaches
 1. All in n8n: quickest, but weak control over charts, tables and testing.
@@ -42,9 +42,9 @@ Audio, video, accounts, agents, cloud hosting, Telegram (needs a public address)
 | API | Python 3.11, FastAPI | Endpoints; serves the web page |
 | Page | HTML and JavaScript | Ask, read answer, see sources and status |
 | PDF reader | Docling | Text, tables, figures, page numbers; OCR for scans |
-| Embeddings | FastEmbed: bge-small-en-v1.5 and BM25 | Meaning and keyword vectors, local |
+| Embeddings | FastEmbed: EmbeddingGemma 300M (q8) and BM25 without word endings | Meaning and keyword vectors, local |
 | Search | Qdrant, built into the app, saved on disk | Hybrid search with rank fusion |
-| Re-ranker | FastEmbed: bge-reranker-base | Best 5 of 30, local |
+| Re-ranker | FastEmbed: bge-reranker-v2-m3 (int8), multilingual | Best 5 of 30, local |
 | Figure descriptions | Gemini Flash-Lite | Makes figures searchable |
 | Answers | Gemini Flash, then Flash-Lite, then Groq gpt-oss (text only) | Cited answers |
 | Records | SQLite | Files, hashes, figure queue, daily usage |

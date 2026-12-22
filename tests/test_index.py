@@ -1,14 +1,15 @@
 import re
+from dataclasses import asdict
 from threading import Thread
 from zlib import crc32
 
 import pytest
 from qdrant_client import QdrantClient
-from qdrant_client.models import SparseVector
+from qdrant_client.models import Distance, PointStruct, SparseVector, VectorParams
 
 import doclens
 from doclens.chunker import piece_id
-from doclens.index import FastEmbedder, FastReranker, Index, IndexBusy, open_client
+from doclens.index import DENSE_SIZE, FastEmbedder, FastReranker, Index, IndexBusy, open_client
 from doclens.models import Piece
 
 
@@ -16,9 +17,9 @@ class FakeEmbedder:
     """Counts words: the same words give the same vectors."""
 
     def dense_query(self, text):
-        vector = [0.0] * 384
+        vector = [0.0] * DENSE_SIZE
         for word in re.findall(r"\w+", text.lower()):
-            vector[crc32(word.encode()) % 384] += 1.0
+            vector[crc32(word.encode()) % DENSE_SIZE] += 1.0
         return vector
 
     def sparse_query(self, text):
@@ -121,17 +122,83 @@ def test_data_open_elsewhere_raises_index_busy(tmp_path):
     client.close()
 
 
-@pytest.mark.live
-def test_real_models_find_the_meaning():
-    index = Index(
-        QdrantClient(":memory:"),
-        FastEmbedder(doclens.MODELS_DIR / "fastembed"),
-        FastReranker(doclens.MODELS_DIR / "fastembed"),
-    )
-    texts = [
+def old_collection(client, pieces):
+    """The search data of an earlier version, made with another model."""
+    client.create_collection("pieces", {"dense": VectorParams(size=4, distance=Distance.COSINE)})
+    points = [PointStruct(id=p.id, vector={"dense": [1.0] * 4}, payload=asdict(p)) for p in pieces]
+    client.upsert("pieces", points)
+
+
+def test_search_data_of_another_model_is_rebuilt(tmp_path):
+    """Without reading the PDFs or describing the charts again."""
+    client = open_client(tmp_path)
+    pieces = [make_piece(n) for n in range(150)] + [make_piece(200, "figure")]
+    old_collection(client, pieces)
+    index = Index(client, FakeEmbedder(), FakeReranker())
+    assert index.search("plant 200")[0] == pieces[-1]
+    [collection] = client.get_collections().collections
+    assert client.count(collection.name).count == 151
+    client.close()
+
+
+def test_interrupted_rebuild_starts_again():
+    class Broken(FakeEmbedder):
+        def dense(self, texts):
+            raise RuntimeError("no internet")
+
+    client = QdrantClient(":memory:")
+    old_collection(client, [make_piece(0)])
+    with pytest.raises(RuntimeError):
+        Index(client, Broken(), FakeReranker())
+    assert Index(client, FakeEmbedder(), FakeReranker()).search("plant") == [make_piece(0)]
+
+
+def test_keywords_match_without_accents():
+    """People often type without accents, and some screenshots have none."""
+    embedder = FastEmbedder(doclens.MODELS_DIR / "fastembed")
+    assert embedder.sparse_query("Événement réservé") == embedder.sparse_query("evenement reserve")
+
+
+TEXTS = {
+    "en": [
         "Seedlings under red light reached 31 cm.",
         "The committee approved the annual travel budget.",
         "Qdrant stores vectors on disk.",
-    ]
-    index.add([make_piece(n, text=t) for n, t in enumerate(texts)])
-    assert index.search("How tall did the young plants get?")[0].text == texts[0]
+    ],
+    "fr": [
+        "Les semis sous lumière rouge ont atteint 31 cm.",
+        "Le comité a approuvé le budget annuel des déplacements.",
+        "Qdrant enregistre les vecteurs sur le disque.",
+    ],
+    "ar": [
+        "بلغ طول الشتلات تحت الضوء الأحمر 31 سم.",
+        "وافقت اللجنة على ميزانية السفر السنوية.",
+        "يخزن Qdrant المتجهات على القرص.",
+    ],
+}
+
+
+@pytest.fixture(scope="module")
+def real_index():
+    cache = doclens.MODELS_DIR / "fastembed"
+    embedder, reranker = FastEmbedder(cache), FastReranker(cache)
+    indexes = {}
+    for language, texts in TEXTS.items():
+        indexes[language] = Index(QdrantClient(":memory:"), embedder, reranker)
+        indexes[language].add([make_piece(n, text=t) for n, t in enumerate(texts)])
+    return indexes
+
+
+@pytest.mark.live
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How tall did the young plants get?",
+        "Quelle hauteur les jeunes plantes ont-elles atteinte ?",
+        "¿Qué altura alcanzaron las plantas jóvenes?",
+        "ما هو الارتفاع الذي بلغته النباتات الصغيرة؟",
+    ],
+)
+@pytest.mark.parametrize("language", ["en", "fr", "ar"])
+def test_real_models_find_the_meaning_in_any_language(real_index, question, language):
+    assert real_index[language].search(question)[0].text == TEXTS[language][0]
