@@ -39,6 +39,14 @@
   - `read_pdf` raises `ReadError` when Docling succeeds but its result cannot be used.
 - `QueuedFigure.image_path` is relative to `data_dir`, for example `figures/{id}.png`.
 
-## Task 5: next
+## Task 5: waiting for the user's keys
+- `doclens/llm.py` is written and tested against a stand-in server. The full suite is 56 tests.
+- Left to do: with the keys in `.env`, list the models each key can use, confirm the three default
+  names in `config.py` exist, and correct them if not.
+- Additions to the plan:
+  - The libraries' own retries are off, so every request sent is counted.
+  - `NoModelAvailable.limits_only` is False when something other than a limit failed. Task 7 must
+    show "Today's free requests are used up" only when it is True.
+- Groq's JSON mode needs the word JSON in the prompt (Task 6).
 
 ## Tasks 6 to 10: not started
