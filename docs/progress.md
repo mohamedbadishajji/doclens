@@ -58,9 +58,24 @@
 - Additions to the plan: grouped citations such as `[1, 3]` become `[1][3]`, and document text
   cannot close or open a `<source>` tag.
 
-## Task 7: next, after the user approves the mockup
-- The mockup is `docs/mockup/index.html`. The real page should reuse its code.
-- `GET /documents` should return `figures_waiting` and `usage: [{model, used, limit}]`.
-- The page needs a message for `NoModelAvailable` when `limits_only` is False.
+## Task 7: done
+- `doclens/api.py`, the page in `doclens/static/` and `tests/test_api.py`. Start it with
+  `.venv\Scripts\python -m doclens.api`, then open http://127.0.0.1:8000. The full suite is
+  102 tests, 2 of them `live`.
+- Tried in a browser with the real models and a separate library (`DATA_DIR` set to a test folder):
+  adding, a locked PDF, a file that is not a PDF, a cited answer from a table, starting twice.
+- Not tried: a screen reader, or the page with the keyboard only.
+- Additions to the plan:
+  - `PUT /inbox/{filename}` (the user asked for an Add PDFs button and drag and drop). The file is
+    the plain request body, up to 200 MB. It starts a folder check, or queues one if one is running.
+  - `GET /documents` also returns `scan: {running, last_scan}`, which the page reads every 2 seconds
+    during a check.
+  - 503 with its own message when a model failed for a reason other than a limit.
+  - `main()` stops with a plain message when there is no API key or port 8000 is taken.
+- The page is several files, not one. `three.min.js` is Three.js 0.159, the last version that works
+  as a plain script; it prints a harmless warning in the browser console.
+- Page figures are shown from `/figures/{id}.png`. Task 8 makes figures searchable; until then the
+  page says how many are waiting.
+- `docs/mockup/` holds the old mockups and is not in Git.
 
 ## Tasks 8 to 10: not started

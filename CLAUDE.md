@@ -18,6 +18,6 @@ Personal tool: ask questions about PDFs, get cited answers using text, tables an
 - Work on the `build-doclens` branch. Write a failing test before the code.
 - The user puts keys in `.env`. Never ask for them in chat, print them or commit them.
 - Explain things in plain language.
-- Show the user a page mockup with sample data before Task 7. Agreed style: plain HTML, CSS and
-  JavaScript in one file; neutral background, one accent color, system fonts, light and dark mode;
-  documents on the left, answer and source cards on the right.
+- Page style, approved by the user on 2026-12-22 (`doclens/static/`): ink navy, pearl white and coral;
+  Funnel Display font; realistic 3D objects; still background; dark (default) and light modes with an
+  animated change; animated menu. No moving ink and no wavy section edges.
